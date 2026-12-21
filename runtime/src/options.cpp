@@ -466,7 +466,7 @@ namespace dwg3::options
                 else if (!std::strcmp(key, "infinite_ammo")) s_infiniteAmmo = value != 0;
                 else if (!std::strcmp(key, "extra_damage")) s_extraDamage = value != 0;
                 else if (!std::strcmp(key, "special_skin")) s_specialSkin = value != 0;
-#if GAME_FR
+#if GAME_FR || GAME_DWG3
                 else if (!std::strcmp(key, "field_of_view")) s_cameraFov = Clamp(value, 50, 110);
 #else
                 else if (!std::strcmp(key, "camera_fov")) s_cameraFov = Clamp(value, 50, 110);
