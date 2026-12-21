@@ -162,7 +162,12 @@ PPC_FUNC(sub_821289B8)
     constexpr double kDegToHalfRad = 3.14159265358979 / 360.0;
     double k = std::tan(fov * kDegToHalfRad) / std::tan(59 * kDegToHalfRad);
     float f1 = float(2.0 * std::atan(std::tan(f0 * 0.5) * k));
-    bool ok = f0 > 0.05f && f0 < 3.0f && a0 > 0.5f && a0 < 4.0f;
+    // Only the 16:9 game cameras: square ones (aspect 1) are shadow / reflection views.
+    bool ok = f0 > 0.05f && f0 < 3.0f && a0 > 1.2f && a0 < 2.6f;
+    static std::atomic<bool> s_skipLogged{ false };
+    if (!ok && !s_skipLogged.exchange(true))
+        dwg3::Log("FOV: left alone - camera 0x%08X vertical %.1f degrees, aspect %.4f (not a 16:9 game camera), lr 0x%08X", cam,
+                  f0 * 57.29578f, a0, uint32_t(ctx.lr));
     if (ok)
     {
         StoreF(base, cam + 328, f1);
@@ -174,10 +179,9 @@ PPC_FUNC(sub_821289B8)
     static std::atomic<uint32_t> s_last{ 0 };
     uint32_t bits;
     std::memcpy(&bits, &f0, 4);
-    if (s_last.exchange(bits) != bits && s_logged.fetch_add(1) < 20)
-        dwg3::Log("FOV: applied - camera 0x%08X vertical %.2f -> %.2f degrees (option %d, %.2fx wider)%s, lr 0x%08X", cam,
-                  f0 * 57.29578f, (ok ? f1 : f0) * 57.29578f, fov, wide, ok ? "" : " - skipped, values out of range",
-                  uint32_t(ctx.lr));
+    if (ok && s_last.exchange(bits) != bits && s_logged.fetch_add(1) < 20)
+        dwg3::Log("FOV: applied - camera 0x%08X vertical %.2f -> %.2f degrees (option %d, %.2fx wider), lr 0x%08X", cam,
+                  f0 * 57.29578f, f1 * 57.29578f, fov, wide, uint32_t(ctx.lr));
     __imp__sub_821289B8(ctx, base);
     if (ok)
     {
