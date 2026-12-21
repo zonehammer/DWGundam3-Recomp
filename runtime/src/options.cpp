@@ -127,7 +127,9 @@ namespace dwg3::options
             // Above 60 the guest's vblank runs faster too (one present per vblank,
             // FrPresentIntervalHook).
             renderer::SetVsyncRate(fps > 60 ? uint32_t(fps) : 60u);
-#elif GAME_DS
+#elif GAME_DS || GAME_DWG3
+            // Dynasty Warriors: Gundam 3 too: one present per guest vblank, game time from
+            // the clock (60 FPS played at the right speed: the mission timer kept time).
             // Fracture presents on every vblank, as fast as it can draw (about
             // 30 FPS on the console; 60 on a PC with 60 Hz vblanks), and times its
             // world from the clock. The vblank rate is the cap: 30 by default.
@@ -169,10 +171,13 @@ namespace dwg3::options
             renderer::SetPresentInterval(interval, hz);
             // Fracture has no frame limiter of its own: it presents every second guest vblank,
             // so pacing runs the vblank at the paced rate instead.
+            // Games with one present per vblank (above) run it at the paced rate itself.
+            constexpr double kVblanksPerFrame = (GAME_DS || GAME_DWG3) ? 1.0 : 2.0;
             if (paced > 0)
             {
-                renderer::SetVsyncRate(double(paced) * 2);
-                Log("Frame pacing: guest vblank %.3f Hz (display %.3f Hz, %u refreshes a frame)", double(paced) * 2, hz, interval);
+                renderer::SetVsyncRate(double(paced) * kVblanksPerFrame);
+                Log("Frame pacing: guest vblank %.3f Hz (display %.3f Hz, %u refreshes a frame)", double(paced) * kVblanksPerFrame, hz,
+                    interval);
             }
         }
     }
