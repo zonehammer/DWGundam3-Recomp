@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-command build of DWG3 Recomp.
+"""One-command build of Dynasty Warriors: Gundam 3 Recomp.
 
     python tools/build.py --iso "D:/path/to/DWGundam3.iso"      # first time
     python tools/build.py                                  # later rebuilds
@@ -193,8 +193,8 @@ def main():
         os.path.exists(os.path.join(REPO, "thirdparty", "xenia", "third_party", "SPIRV-Tools", "include")) and \
         os.path.exists(os.path.join(REPO, "thirdparty", "xenia", "third_party", "FFmpeg", "libavcodec", "avcodec.h")) and \
         os.path.exists(os.path.join(REPO, "thirdparty", "xenia", "third_party", "SDL2", "include", "SDL.h")) and \
-        os.path.exists(os.path.join(REPO, "thirdparty", "SDL2", ".dwg3-tag")) and \
-        "release-2.30.11" in open(os.path.join(REPO, "thirdparty", "SDL2", ".dwg3-tag")).read()
+        os.path.exists(os.path.join(REPO, "thirdparty", "SDL2", ".fr-tag")) and \
+        "release-2.30.11" in open(os.path.join(REPO, "thirdparty", "SDL2", ".fr-tag")).read()
     if not have:
         run([sys.executable, os.path.join(REPO, "tools", "fetch_deps.py")])
     else:
@@ -286,8 +286,8 @@ def main_linux(args):
     step("Submodules (XenonRecomp, Xenia's GPU code and its libraries)")
     have = os.path.exists(os.path.join(REPO, "thirdparty", "XenonRecomp", "thirdparty", "simde", "x86", "sse.h")) and \
         os.path.exists(os.path.join(REPO, "thirdparty", "xenia", "third_party", "SDL2", "include", "SDL.h")) and \
-        os.path.exists(os.path.join(REPO, "thirdparty", "SDL2", ".dwg3-tag")) and \
-        "release-2.30.11" in open(os.path.join(REPO, "thirdparty", "SDL2", ".dwg3-tag")).read()
+        os.path.exists(os.path.join(REPO, "thirdparty", "SDL2", ".fr-tag")) and \
+        "release-2.30.11" in open(os.path.join(REPO, "thirdparty", "SDL2", ".fr-tag")).read()
     if not have:
         run([sys.executable, os.path.join(REPO, "tools", "fetch_deps.py")])
     else:

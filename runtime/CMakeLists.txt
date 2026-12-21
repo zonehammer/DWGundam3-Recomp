@@ -49,19 +49,19 @@ add_custom_command(
 # The renderer bridge is compiled with Xenia's settings (C++17, its include paths).
 list(FILTER DWG3_RUNTIME_SOURCES EXCLUDE REGEX "/src/(gpu/xenia_bridge|apu/xenia_apu_bridge)\\.cpp$")
 if(DWG3_RENDERER)
-    add_library(Dwg3Renderer STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/xenia_bridge.cpp
+    add_library(FrRenderer STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/xenia_bridge.cpp
                             ${CMAKE_CURRENT_SOURCE_DIR}/src/apu/xenia_apu_bridge.cpp)
-    xe_target(Dwg3Renderer)
-    target_include_directories(Dwg3Renderer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${XE_TP}/stb ${DWG3_VERSION_INCLUDE})
-    target_link_libraries(Dwg3Renderer PUBLIC xe_gpu xe_apu)
+    xe_target(FrRenderer)
+    target_include_directories(FrRenderer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${XE_TP}/stb ${DWG3_VERSION_INCLUDE})
+    target_link_libraries(FrRenderer PUBLIC xe_gpu xe_apu)
     if(WIN32)
-        target_link_libraries(Dwg3Renderer PUBLIC xe_gpu_d3d12 dxguid)
-        target_compile_definitions(Dwg3Renderer PRIVATE DWG3_HAVE_D3D12=1)
+        target_link_libraries(FrRenderer PUBLIC xe_gpu_d3d12 dxguid)
+        target_compile_definitions(FrRenderer PRIVATE DWG3_HAVE_D3D12=1)
     endif()
 else()
-    add_library(Dwg3Renderer STATIC ${CMAKE_CURRENT_SOURCE_DIR}/renderer_stub/renderer_stub.cpp
+    add_library(FrRenderer STATIC ${CMAKE_CURRENT_SOURCE_DIR}/renderer_stub/renderer_stub.cpp
                             ${CMAKE_CURRENT_SOURCE_DIR}/renderer_stub/apu_stub.cpp)
-    target_include_directories(Dwg3Renderer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_include_directories(FrRenderer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 endif()
 
 add_executable(DWG3Recomp ${DWG3_RUNTIME_SOURCES} ${DWG3_STUBS_CPP})
@@ -74,7 +74,7 @@ endif()
 # XenonUtils headers come via the XenonUtils link (after Dwg3PPC, so the generated
 # ppc_context.h wins over the template of the same name).
 target_include_directories(DWG3Recomp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${XR_DIR}/thirdparty/TinySHA1 ${DWG3_VERSION_INCLUDE})
-target_link_libraries(DWG3Recomp PRIVATE Dwg3PPC Dwg3Renderer XenonUtils Threads::Threads)
+target_link_libraries(DWG3Recomp PRIVATE Dwg3PPC FrRenderer XenonUtils Threads::Threads)
 if(DWG3_HAVE_SDL)
     target_link_libraries(DWG3Recomp PRIVATE SDL2::SDL2-static)
     target_compile_definitions(DWG3Recomp PRIVATE DWG3_HAVE_SDL=1)
@@ -103,4 +103,11 @@ if(MSVC)
     target_link_options(DWG3Recomp PRIVATE /STACK:16777216)
 else()
     target_compile_options(DWG3Recomp PRIVATE -fno-strict-aliasing -Wall -Wno-unused-parameter -Wno-unused-function)
+endif()
+
+# HD replacements for the game's button icons (assets/hd_textures, see prompts.cpp).
+if(EXISTS ${CMAKE_SOURCE_DIR}/assets/hd_textures)
+    add_custom_command(TARGET DWG3Recomp POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets/hd_textures
+                $<TARGET_FILE_DIR:DWG3Recomp>/hd_textures)
 endif()

@@ -31,7 +31,7 @@ SDL_DIR = os.path.join(REPO, "thirdparty", "SDL2")
 
 
 def fetch_sdl():
-    stamp = os.path.join(SDL_DIR, ".dwg3-tag")
+    stamp = os.path.join(SDL_DIR, ".fr-tag")
     if os.path.exists(stamp) and open(stamp).read().strip() == SDL_TAG:
         return
     if os.path.isdir(SDL_DIR):

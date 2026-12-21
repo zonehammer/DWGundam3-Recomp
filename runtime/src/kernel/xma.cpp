@@ -306,7 +306,7 @@ namespace dwg3
 // See include/dwg3_ppc_hooks.h. `value` is the argument of PPC_STORE_U32 (memory
 // gets it big-endian); the devices see it byte-swapped, as Xenia's MMIO
 // handlers do.
-void Dwg3MmioStore32(uint32_t address, uint32_t value)
+void FrMmioStore32(uint32_t address, uint32_t value)
 {
     uint32_t mem = __builtin_bswap32(value);
     std::memcpy(HostPtr(address), &mem, 4);

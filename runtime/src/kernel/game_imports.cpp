@@ -1,5 +1,7 @@
 // Imports first needed by Conan. Behaviour follows Xenia (kernel/xam, xboxkrnl).
 #include "kernel.h"
+#include "module.h"
+#include "objects.h"
 #include "os.h"
 #include <algorithm>
 #include <atomic>
@@ -74,7 +76,7 @@ GUEST_IMPORT(XamShowDirtyDiscErrorUI)
 {
     Log("XamShowDirtyDiscErrorUI: the game could not read a file from the disc; check game\\extracted");
     LogFlush();
-    os::ShowFatalMessage("DWG3 Recomp stopped: the game could not read one of its files.\n\n"
+    os::ShowFatalMessage("Dynasty Warriors: Gundam 3 Recomp stopped: the game could not read one of its files.\n\n"
                          "Check that the game was extracted completely (see dwg3.log).");
     os::ExitProcess(1);
 }
@@ -250,7 +252,82 @@ GUEST_IMPORT(NetDll_XNetGetTitleXnAddr)
 
 // More of the network library (Fracture): no network, as above.
 GUEST_IMPORT(NetDll_XNetGetEthernetLinkStatus) { Ret(ctx, 0); }   // no cable
-GUEST_IMPORT(NetDll_XNetQosRelease) { Ret(ctx, 0); }
 GUEST_IMPORT(NetDll_XNetQosLookup) { Ret(ctx, 0x8007274C); }      // WSAETIMEDOUT as HRESULT
 GUEST_IMPORT(NetDll_XNetQosListen) { Ret(ctx, 0x8007274C); }
 GUEST_IMPORT(NetDll_XNetXnAddrToInAddr) { Ret(ctx, 0x80070057); }  // E_INVALIDARG
+
+// Lost Planet 2's: the same, a working network library with nobody on the network.
+
+// XNetQosServiceLookup(caller, flags, event, XNQOS**): a finished lookup with no
+// answers; the title frees it with XNetQosRelease.
+GUEST_IMPORT(NetDll_XNetQosServiceLookup)
+{
+    if (Arg(ctx, 3))
+    {
+        uint32_t qos = SystemAlloc(0x20);   // XNQOS { count, pending, info[1] }
+        Zero(qos, 0x20);
+        St32(Arg(ctx, 3), qos);
+    }
+    if (Arg(ctx, 2))
+        SignalEventHandle(Arg(ctx, 2));
+    Ret(ctx, 0);
+}
+GUEST_IMPORT(NetDll_XNetQosRelease)
+{
+    if (Arg(ctx, 1))
+        SystemFree(Arg(ctx, 1));
+    Ret(ctx, 0);
+}
+
+// getpeername(caller, s, sockaddr*, len*): nothing is ever connected.
+GUEST_IMPORT(NetDll_getpeername)
+{
+    if (SocketOk(Arg(ctx, 1)))
+        t_wsaError = 10057;   // WSAENOTCONN
+    Ret(ctx, kSocketError);
+}
+
+// XNetGetBroadcastVersionStatus(caller, reset): 0 = no console with an older or newer
+// network version has been heard. The title asks every frame.
+GUEST_IMPORT(NetDll_XNetGetBroadcastVersionStatus) { Ret(ctx, 0); }
+GUEST_IMPORT(NetDll_XNetConnect) { Ret(ctx, 10065); }           // WSAEHOSTUNREACH
+GUEST_IMPORT(NetDll_XNetGetConnectStatus) { Ret(ctx, 0); }      // XNET_CONNECT_STATUS_IDLE
+GUEST_IMPORT(NetDll_XNetRegisterKey) { Ret(ctx, 0); }
+GUEST_IMPORT(NetDll_XNetUnregisterKey) { Ret(ctx, 0); }
+GUEST_IMPORT(NetDll_XNetUnregisterInAddr) { Ret(ctx, 0); }
+GUEST_IMPORT(NetDll_XNetXnAddrToMachineId) { Ret(ctx, 10022); } // WSAEINVAL: not signed in to Live
+
+// XNetGetXnAddrPlatform(caller, XNADDR*, u32* platform)
+GUEST_IMPORT(NetDll_XNetGetXnAddrPlatform)
+{
+    if (Arg(ctx, 2))
+        St32(Arg(ctx, 2), 0);   // XNET_XNADDR_PLATFORM_XBOX360
+    Ret(ctx, 0);
+}
+
+// XNetGetSystemLinkPort(caller, u16* port)
+GUEST_IMPORT(NetDll_XNetGetSystemLinkPort)
+{
+    if (Arg(ctx, 1))
+        St16(Arg(ctx, 1), 3074);
+    Ret(ctx, 0);
+}
+
+// XNetGetOpt(caller, option, buffer, size*): option 1 is XNetStartup's parameters,
+// 13 bytes led by their size; 0 in the rest = the library's defaults.
+GUEST_IMPORT(NetDll_XNetGetOpt)
+{
+    constexpr uint32_t kSize = 13;
+    uint32_t buffer = Arg(ctx, 2), sizePtr = Arg(ctx, 3);
+    if (Arg(ctx, 1) != 1 || !buffer || !sizePtr)
+        return Ret(ctx, 10022);   // WSAEINVAL
+    uint32_t size = Ld32(sizePtr);
+    St32(sizePtr, kSize);
+    if (size < kSize)
+        return Ret(ctx, 10040);   // WSAEMSGSIZE
+    Zero(buffer, kSize);
+    St8(buffer, kSize);
+    Ret(ctx, 0);
+}
+
+GUEST_IMPORT(XNetLogonGetTitleID) { Ret(ctx, g_module.titleId); }

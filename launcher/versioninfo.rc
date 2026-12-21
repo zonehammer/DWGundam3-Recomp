@@ -24,9 +24,9 @@ BEGIN
             VALUE "FileDescription",  DWG3_VI_DESCRIPTION
             VALUE "FileVersion",      DWG3_VER_STRING
             VALUE "InternalName",     DWG3_VI_FILENAME
-            VALUE "LegalCopyright",   "Dynasty Warriors Gundam 3 Recompiled project (MIT). Dynasty Warriors: Gundam 3 is a trademark of its owners."
+            VALUE "LegalCopyright",   "Dynasty Warriors: Gundam 3 Recompiled project (MIT). Dynasty Warriors: Gundam 3 is a trademark of its owners."
             VALUE "OriginalFilename", DWG3_VI_FILENAME
-            VALUE "ProductName",      "Dynasty Warriors Gundam 3 Recompiled"
+            VALUE "ProductName",      "Dynasty Warriors: Gundam 3 Recompiled"
             VALUE "ProductVersion",   DWG3_VER_STRING
         END
     END

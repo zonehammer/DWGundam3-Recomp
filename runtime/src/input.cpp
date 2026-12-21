@@ -1,5 +1,7 @@
 #include "game.h"
+#include "cheats.h"
 #include "input.h"
+#include "textentry.h"
 #include "log.h"
 #include "gpu/renderer.h"
 #include "profiler.h"
@@ -42,17 +44,28 @@
 // after launch (default 50, i.e. after the intro videos), repeated forever
 // unless it ends with EXIT. Steps, separated by commas:
 //   A, START, ...       tap the button (held 0.2 s; the step takes 2 s); A+B taps both
+//   TAP:DOWN:0.3        a quick tap (0.08 s), the next step 0.3 s after it
 //   WAIT:5              nothing for 5 s
 //   HOLD:RT:3           hold a button (or LT / RT) for 3 s
 //   MOVE:UP:3           left stick UP / DOWN / LEFT / RIGHT for 3 s
 //   LOOK:LEFT:1         right stick likewise
-//   MENU                open / close the F1 menu (a script can't press the Back + Start pair)
+//   MENU                open or close the F1 menu
+//   FPS:n               change the frame rate option (0 = match the monitor)
+//   FOV:n               change the field of view (degrees)
+//   PROMPTS:n           change the button prompts option (0-3)
+//   CHEATS:n            god mode 1 + infinite ammo 2 + thermal energy 4 + Battle Gauge 8
+//   HURT:n SPEND:n GAUGE:n   take life, thermal energy or Battle Gauge (lp2_cheats.cpp)
+//   MOUSE:x:y           move the mouse by that many counts (native mouse look only)
+//   KEYBOARD            open the text entry screen (XamShowKeyboardUI's) as a test
 //   EXIT                quit cleanly (logs "Autopress: script finished")
 // tools/soak_test.py uses this to play through the menus and the first level.
 //
 // DWG3_RECORD_INPUT=<file> records controller 0 (pads, keyboard and mouse, as the
 // game sees them) to a file; DWG3_REPLAY=<file> plays such a recording back, at
 // the same times after launch (tools/soak_test.py --record).
+
+// DWG3_AUTOPRESS MOUSE steps, for TakeLookDelta.
+static std::atomic<int> s_testMouseX{ 0 }, s_testMouseY{ 0 };
 
 namespace dwg3
 {
@@ -74,8 +87,8 @@ namespace dwg3
 
         struct AutoPress
         {
-            enum class Kind { Tap, Wait, Hold, Move, Look, Exit, Menu };
-            struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; };
+            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Cheats, Hurt, Spend, Gauge, Exit };
+            struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; int mouseX = 0, mouseY = 0; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
             bool once = false;
@@ -143,9 +156,31 @@ namespace dwg3
                     if (part[0] == "EXIT")
                         step.kind = Kind::Exit, step.seconds = 0, ok = true;
                     else if (part[0] == "MENU")
-                        step.kind = Kind::Menu, ok = true;   // opens / closes the F1 menu (Back + Start)
+                        step.kind = Kind::Menu, ok = true;
+                    else if (part[0] == "FPS" && part.size() == 2)
+                        step.kind = Kind::Fps, step.trigger = std::atoi(part[1].c_str()), ok = true;
+                    else if (part[0] == "FOV" && part.size() == 2)
+                        step.kind = Kind::Fov, step.trigger = std::atoi(part[1].c_str()), ok = true;
+                    else if (part[0] == "PROMPTS" && part.size() == 2)
+                        step.kind = Kind::Prompts, step.trigger = std::atoi(part[1].c_str()), ok = true;
+#if GAME_LP2
+                    else if (part.size() == 2 && (part[0] == "CHEATS" || part[0] == "HURT" || part[0] == "SPEND" || part[0] == "GAUGE"))
+                        step.kind = part[0] == "CHEATS" ? Kind::Cheats : part[0] == "HURT" ? Kind::Hurt : part[0] == "SPEND" ? Kind::Spend : Kind::Gauge,
+                        step.trigger = std::atoi(part[1].c_str()), ok = true;
+#endif
+                    else if (part[0] == "MOUSE" && part.size() == 3)
+                        step.kind = Kind::Mouse, step.mouseX = std::atoi(part[1].c_str()),
+                        step.mouseY = std::atoi(part[2].c_str()), ok = true;
+                    else if (part[0] == "KEYBOARD")
+                        step.kind = Kind::Keyboard, ok = true;
                     else if (part[0] == "WAIT" && part.size() == 2)
                         step.kind = Kind::Wait, step.seconds = std::atof(part[1].c_str()), ok = true;
+                    else if (part[0] == "TAP" && part.size() == 3)
+                    {
+                        step.kind = Kind::QuickTap;
+                        step.seconds = std::atof(part[2].c_str());
+                        ok = Button(part[1], step.bits, step.trigger);
+                    }
                     else if (part[0] == "HOLD" && part.size() == 3)
                     {
                         step.kind = Kind::Hold;
@@ -204,12 +239,47 @@ namespace dwg3
                         s_logged = i;
                         Log("Autopress: step %zu of %zu", i + 1, steps.size());
                         if (st.kind == Kind::Menu)
-                        {
-                            Log("Autopress: F1 menu");
                             renderer::ToggleOverlay();
+                        if (st.kind == Kind::Fps)
+                            options::SetFps(st.trigger);
+                        if (st.kind == Kind::Fov)
+                            options::SetCameraFov(st.trigger);
+#if GAME_LP2
+                        if (st.kind == Kind::Cheats)
+                        {
+                            options::SetGodMode(st.trigger & 1);
+                            options::SetInfiniteAmmo(st.trigger & 2);
+                            options::SetInfiniteEnergy(st.trigger & 4);
+                            options::SetInfiniteGauge(st.trigger & 8);
+                        }
+                        if (st.kind == Kind::Hurt)
+                            cheats::TestHurt(st.trigger);
+                        if (st.kind == Kind::Spend)
+                            cheats::TestSpend(st.trigger);
+                        if (st.kind == Kind::Gauge)
+                            cheats::TestGauge(st.trigger);
+#endif
+                        if (st.kind == Kind::Mouse)
+                        {
+                            s_testMouseX += st.mouseX;
+                            s_testMouseY += st.mouseY;
+                        }
+                        if (st.kind == Kind::Prompts)
+                            options::SetButtonPrompts(st.trigger);
+                        if (st.kind == Kind::Keyboard)
+                        {
+                            textentry::Request r;
+                            r.id = 1;
+                            r.title = u"My page";
+                            r.description = u"Test of the text entry screen.";
+                            r.maxLength = 8;
+                            r.done = [](bool done, const std::u16string& text) {
+                                Log("Autopress: text entry %s: \"%s\"", done ? "done" : "cancelled", std::string(text.begin(), text.end()).c_str());
+                            };
+                            textentry::Open(std::move(r));
                         }
                     }
-                    bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2);
+                    bool down = st.kind == Kind::Hold || (st.kind == Kind::Tap && t < 0.2) || (st.kind == Kind::QuickTap && t < 0.08);
                     if (down)
                     {
                         bits |= st.bits;
@@ -226,6 +296,9 @@ namespace dwg3
             }
         };
         const AutoPress& Auto() { static AutoPress a; return a; }
+        std::atomic<bool> s_scriptRunning{ false };
+        std::atomic<uint16_t> s_scriptButtons{ 0 };   // what the script holds now
+        std::atomic<int16_t> s_scriptLx{ 0 }, s_scriptLy{ 0 };
 
         // ---- Recording and replay (DWG3_RECORD_INPUT / DWG3_REPLAY) ----
         // One line per change: seconds since launch, buttons (hex), LT, RT, LX, LY, RX, RY.
@@ -634,8 +707,9 @@ namespace dwg3
                 ly = int16_t(my * 32767 * scale);
             }
             MouseAim(rx, ry, b, lt, rt);
-            // The diagnostic keys (F3, F7, F8, F9, F10) only with DWG3_DEBUG_KEYS set, so a
-            // player can't start a memory dump or a frame burst by accident.
+            // Diagnostic keys (F3, F7-F10) only with DWG3_DEBUG_KEYS=1: a player
+            // pressing one by accident gets a memory dump, a burst of frames or a
+            // camera scan that drives the right stick.
             static const bool s_debugKeys = std::getenv("DWG3_DEBUG_KEYS") != nullptr;
             // F9: trace the next two frames' draws to xenia_gpu.log.
             static bool f9 = false;
@@ -1041,16 +1115,94 @@ namespace dwg3
         s_introPlaying = playing;
     }
 
+#ifdef _WIN32
+    namespace
+    {
+        // Raw mouse counts (WM_INPUT), read on a hidden message-only window of their
+        // own, so the native look gets the mouse's own movement: no Windows pointer
+        // speed or "Enhance pointer precision" acceleration, unlike the cursor.
+        std::atomic<long long> s_rawX{ 0 }, s_rawY{ 0 };
+        std::atomic<bool> s_rawOk{ false };
+
+        LRESULT CALLBACK RawWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+        {
+            if (msg == WM_INPUT)
+            {
+                RAWINPUT ri;
+                UINT size = sizeof(ri);
+                if (GetRawInputData(reinterpret_cast<HRAWINPUT>(lp), RID_INPUT, &ri, &size, sizeof(RAWINPUTHEADER)) != UINT(-1) &&
+                    ri.header.dwType == RIM_TYPEMOUSE && !(ri.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE))
+                {
+                    s_rawX += ri.data.mouse.lLastX;
+                    s_rawY += ri.data.mouse.lLastY;
+                }
+            }
+            return DefWindowProcW(hwnd, msg, wp, lp);
+        }
+
+        void StartRawMouse()
+        {
+            static std::once_flag once;
+            std::call_once(once, [] {
+                if (std::getenv("DWG3_NO_RAW_MOUSE"))
+                    return;
+                std::thread([] {
+                    WNDCLASSW wc{};
+                    wc.lpfnWndProc = RawWndProc;
+                    wc.hInstance = GetModuleHandleW(nullptr);
+                    wc.lpszClassName = L"Dwg3RawMouse";
+                    RegisterClassW(&wc);
+                    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, wc.hInstance, nullptr);
+                    RAWINPUTDEVICE rid{ 0x01, 0x02, RIDEV_INPUTSINK, hwnd };   // generic desktop / mouse
+                    if (!hwnd || !RegisterRawInputDevices(&rid, 1, sizeof(rid)))
+                    {
+                        Log("Raw mouse: unavailable (error %lu); native look uses the cursor", GetLastError());
+                        return;
+                    }
+                    s_rawOk = true;
+                    Log("Raw mouse: on");
+                    MSG m;
+                    while (GetMessageW(&m, nullptr, 0, 0) > 0)
+                        DispatchMessageW(&m);
+                }).detach();
+            });
+        }
+    }
+#endif
+
     bool TakeLookDelta(double& dx, double& dy)
     {
         dx = dy = 0;
 #ifdef _WIN32
+        StartRawMouse();
         std::lock_guard lock(s_mouseLock);
-        s_mouse.lastLook = std::chrono::steady_clock::now();
+        auto now = std::chrono::steady_clock::now();
+        const bool resumed = now - s_mouse.lastLook > std::chrono::milliseconds(300);
+        s_mouse.lastLook = now;
+        long long rx = s_rawX.exchange(0), ry = s_rawY.exchange(0);
+        if (int tx = s_testMouseX.exchange(0), ty = s_testMouseY.exchange(0); tx || ty)
+        {
+            dx = tx;
+            dy = ty;
+            return true;
+        }
         if (!s_mouse.captured || !options::MouseAim())
             return false;
-        dx = s_mouse.lookX;
-        dy = s_mouse.lookY;
+        if (resumed)   // what moved while the camera wasn't asking (a menu, a scene) isn't a turn
+        {
+            s_mouse.lookX = s_mouse.lookY = 0;
+            return true;
+        }
+        if (s_rawOk)
+        {
+            dx = double(rx);
+            dy = double(ry);
+        }
+        else
+        {
+            dx = s_mouse.lookX;
+            dy = s_mouse.lookY;
+        }
         s_mouse.lookX = s_mouse.lookY = 0;
         return true;
 #else
@@ -1192,10 +1344,7 @@ namespace dwg3
         static uint16_t s_hidden = 0;
         bool comboNow = (out.buttons & (kBack | kStart)) == (kBack | kStart);
         if (comboNow && !s_combo)
-        {
-            Log("Input: Back + Start - F1 menu");
             renderer::ToggleOverlay();
-        }
         s_combo = comboNow;
         bool openNow = renderer::OverlayOpen();
         if (comboNow || openNow != s_wasOpen)
@@ -1215,7 +1364,12 @@ namespace dwg3
             if (t > 0.3 && std::fmod(t, 0.4) < 0.1)
                 extra |= kA;
         }
-        Auto().Now(extra, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
+        uint16_t scripted = 0;
+        s_scriptRunning = Auto().Now(scripted, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
+        s_scriptButtons = scripted;
+        s_scriptLx = s_scriptRunning ? klx : int16_t(0);
+        s_scriptLy = s_scriptRunning ? kly : int16_t(0);
+        extra |= scripted;
         Replaying().Now(extra, out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
 #ifdef _WIN32
         extra |= KeyboardButtons(out.leftTrigger, out.rightTrigger, klx, kly, krx, kry);
@@ -1275,6 +1429,13 @@ namespace dwg3
     bool OverlayPadState(HostPadState& out)
     {
         out = {};
+        if (s_scriptRunning)   // DWG3_AUTOPRESS drives the menu alone, so a test run is repeatable
+        {
+            out.buttons = s_scriptButtons;
+            out.lx = s_scriptLx;
+            out.ly = s_scriptLy;
+            return true;
+        }
         bool any = false;
         auto add = [&](const HostPadState& s) {
             any = true;

@@ -5,11 +5,14 @@ Short name: **DWG3** (switches `DWG3_*`, `dwg3.ini`, `dwg3.log`, `DWG3Recomp.exe
 
 ## Where it came from
 
-Copied from the Fracture recomp (0.0.6): runtime, launcher, Setup, tools, Xenia and
-XenonRecomp patches (with the fallthrough fix), CI. Fracture's names were renamed to DWG3.
-The other games' hooks stay in the runtime behind their `GAME_*` macros, which are all 0
-here (`GAME_DWG3` is 1). Fracture's cheats and pause-menu fix were left out.
-Added Lost Planet 2's `foreach(_lang C CXX)` optimisation guard to `CMakeLists.txt`.
+Set up from the Fracture recomp (0.0.6), then on 21 Dec 2026 moved onto **Lost Planet 2 0.2.1**
+(the newest recomp; always build off the latest one): runtime, launcher (menu_ui.h, drawn like the
+F1 menu), Setup, tools, CMake, CI and both patches. LP2's names were renamed to DWG3. LP2's own hooks
+(lp2_fov / lp2_fps / lp2_cheats / lp2_mouselook / prompts, the Cheats section, native mouse look)
+stay behind `GAME_LP2`, which is 0 here; `GAME_DWG3` is 1. LP2's XenonRecomp patch already has every
+vector instruction this game needs. DWG3's own additions: `runtime/src/dwg3_fov.cpp` (field of view,
+59 = the game's own), `DWG3_PROJSCAN=<s>` (projection finder without a keyboard), fast memory
+tracking always off, plain button names in keybinds.h until the game's actions are confirmed.
 
 ## Status
 

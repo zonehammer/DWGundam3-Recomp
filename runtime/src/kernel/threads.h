@@ -30,6 +30,8 @@ namespace dwg3
         uint32_t startAddress = 0, startContext = 0, xapiStartup = 0;
 
         int32_t suspendCount = 0;   // dispatcher lock
+        bool resumePending = false; // dispatcher lock: resumed while it was running
+        std::atomic<bool> stopRequested{ false };   // suspended by another thread, not stopped yet
         bool exited = false;        // dispatcher lock
         uint32_t exitCode = 0;
         int32_t priority = 0;

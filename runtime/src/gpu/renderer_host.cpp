@@ -12,7 +12,7 @@ namespace dwg3::prompts
 {
     void WorldTextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled,
                           uint32_t endian, uint32_t pitch);
-    void Dwg3TextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled,
+    void FrTextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled,
                        uint32_t endian, uint32_t pitch);
 }
 namespace dwg3::outfit
@@ -77,9 +77,12 @@ namespace dwg3::renderer_host
     {
 #if GAME_FR
         // Fracture's button icons (matched by content, redrawn for the input device).
-        dwg3::prompts::Dwg3TextureSeen(phys, data, format, w, h, tiled, endian, pitch);
+        dwg3::prompts::FrTextureSeen(phys, data, format, w, h, tiled, endian, pitch);
         // Jet Brody's armour colours (matched by content).
         dwg3::outfit::TextureSeen(phys, data, format, baseSize, endian, mipPhys, mipData, mipSize);
+#endif
+#if GAME_JWSH
+        dwg3::prompts::WorldTextureSeen(phys, data, format, w, h, tiled, endian, pitch);   // DWG3_DUMP_UI_TEXTURES
 #endif
 #if GAME_WET
         // WET's in-world button prompts and Rubi's textures (matched by content).

@@ -390,7 +390,7 @@ namespace dwg3::camscan
                 s_running = false;
                 return;
             }
-            std::fprintf(report, "# DWG3 Recomp camera scan (F7)\n");
+            std::fprintf(report, "# Dynasty Warriors: Gundam 3 Recomp camera scan (F7)\n");
             auto yaw = ScanAxis(false, report);
             auto pitch = ScanAxis(true, report);
             WatchWriters(yaw, pitch, report);

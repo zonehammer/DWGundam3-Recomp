@@ -1,168 +1,128 @@
-// Imports first needed by Fracture. Behaviour follows Xenia (kernel/xam,
-// xboxkrnl).
+// Imports first needed by Lost Planet 2 that have no better place.
 #include "kernel.h"
-#include "objects.h"
-#include "os.h"
-#include "threads.h"
+#include "log.h"
+#include "memory.h"
 
-#include <atomic>
-#include <chrono>
 #include <mutex>
-#include <thread>
 #include <unordered_map>
 
 using namespace dwg3;
 
-// ---------------------------------------------------------------------------
-// InterlockedFlushSList(SLIST_HEADER*): empties the list, returns its old
-// first entry (header layout: see InterlockedPopEntrySList in sync.cpp).
-// ---------------------------------------------------------------------------
-GUEST_IMPORT(InterlockedFlushSList)
+// KeInitializeDpc(KDPC*, routine, context), laid out as Xenia has it: type, list entry,
+// routine, context, two arguments. The title fills them in and never queues one.
+GUEST_IMPORT(KeInitializeDpc)
 {
-    auto* p = reinterpret_cast<uint64_t*>(HostPtr(Arg(ctx, 0)));
-    for (;;)
-    {
-        uint64_t raw = __atomic_load_n(p, __ATOMIC_ACQUIRE);
-        uint64_t v = __builtin_bswap64(raw);
-        uint32_t first = uint32_t(v >> 32);
-        if (!first)
-            return Ret(ctx, 0);
-        uint64_t nv = v & 0xFFFF;   // keep the sequence
-        uint64_t nraw = __builtin_bswap64(nv);
-        if (__atomic_compare_exchange_n(p, &raw, nraw, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-            return Ret(ctx, first);
-    }
+    uint32_t d = Arg(ctx, 0);
+    Zero(d, 0x1C);
+    St32(d + 0x00, 19u << 24);   // DpcObject
+    St32(d + 0x0C, Arg(ctx, 1));
+    St32(d + 0x10, Arg(ctx, 2));
 }
 
+// The dashboard's dimming after minutes without input: the host's own screen saver
+// settings decide that here.
+GUEST_IMPORT(XamResetInactivity) { Ret(ctx, 0); }
+GUEST_IMPORT(XamEnableInactivityProcessing) { Ret(ctx, ERROR_SUCCESS); }
+
 // ---------------------------------------------------------------------------
-// Timers: NtCreateTimer / NtSetTimerEx / NtCancelTimer. A timer is an event
-// (notification or synchronization) signalled by a host thread when it's due,
-// and again every period. APC routines aren't run (logged once).
+// Disc cache driver. The title's library carries a small file system driver for the
+// hard disk's cache partition. Opening that partition fails here (there is none), so
+// the driver is never started; these answer as the kernel would if it were.
 // ---------------------------------------------------------------------------
+constexpr uint32_t STATUS_INVALID_DEVICE_REQUEST = 0xC0000010;
+constexpr uint32_t STATUS_SHARING_VIOLATION = 0xC0000043;
+
+// IoCreateDevice(driver, extension_size, name, type, exclusive, DEVICE_OBJECT** out)
+GUEST_IMPORT(IoCreateDevice)
+{
+    constexpr uint32_t kObject = 0x50;
+    uint32_t extension = Arg(ctx, 1), size = kObject + extension;
+    uint32_t d = SystemAlloc(size);
+    if (!d)
+        return Ret(ctx, STATUS_NO_MEMORY);
+    Zero(d, size);
+    St16(d + 0x00, 3);                 // IO_TYPE_DEVICE
+    St16(d + 0x02, uint16_t(size));
+    St32(d + 0x08, Arg(ctx, 0));
+    St32(d + 0x18, extension ? d + kObject : 0);
+    St32(Arg(ctx, 5), d);
+    Ret(ctx, STATUS_SUCCESS);
+}
+GUEST_IMPORT(IoDeleteDevice) { SystemFree(Arg(ctx, 0)); }
+GUEST_IMPORT(IoInvalidDeviceRequest) { Ret(ctx, STATUS_INVALID_DEVICE_REQUEST); }
+GUEST_IMPORT(IoCompleteRequest) { Log("IoCompleteRequest(irp 0x%08X): nothing waits for it", Arg(ctx, 0)); }
+GUEST_IMPORT(StfsCreateDevice) { Ret(ctx, STATUS_INVALID_DEVICE_REQUEST); }
+GUEST_IMPORT(StfsControlDevice) { Ret(ctx, STATUS_INVALID_DEVICE_REQUEST); }
+// Our files are no devices: none of them takes a control request.
+GUEST_IMPORT(NtDeviceIoControlFile) { Ret(ctx, STATUS_INVALID_DEVICE_REQUEST); }
+
+// Who has a file open, and with what access. SHARE_ACCESS is seven byte counts: open,
+// readers, writers, deleters, shared read, shared write, shared delete.
 namespace
 {
-    struct TimerState
-    {
-        std::shared_ptr<KEvent> event;
-        std::atomic<uint64_t> generation{ 0 };
-    };
-    std::mutex s_timerLock;
-    std::unordered_map<KEvent*, std::shared_ptr<TimerState>> s_timers;
+    struct Access { uint8_t wants, shares; };   // bit 0 read, 1 write, 2 delete
+    std::mutex s_shareLock;
+    std::unordered_map<uint32_t, Access> s_access;   // by FILE_OBJECT
 
-    void SignalTimer(const std::shared_ptr<KEvent>& e)
+    void CountAccess(uint32_t sa, Access a, int by)
     {
+        St8(sa, uint8_t(Ld8(sa) + by));
+        for (int i = 0; i < 3; i++)
         {
-            std::lock_guard lock(DispatchLock());
-            e->Set(true);
+            if (a.wants & (1 << i))
+                St8(sa + 1 + i, uint8_t(Ld8(sa + 1 + i) + by));
+            if (a.shares & (1 << i))
+                St8(sa + 4 + i, uint8_t(Ld8(sa + 4 + i) + by));
         }
-        DispatchNotify(e.get());
+    }
+    Access MakeAccess(uint32_t desired, uint32_t share)
+    {
+        uint8_t wants = (desired & 0x21 ? 1 : 0) | (desired & 0x06 ? 2 : 0) | (desired & 0x10000 ? 4 : 0);
+        return { wants, uint8_t(wants ? share & 7 : 0) };
     }
 }
 
-// NtCreateTimer(handle*, object_attributes, timer_type): 0 notification, 1 synchronization
-GUEST_IMPORT(NtCreateTimer)
+// IoSetShareAccess(desired, share, file, SHARE_ACCESS*): the first one to open it
+GUEST_IMPORT(IoSetShareAccess)
 {
-    auto e = std::make_shared<KEvent>(Arg(ctx, 2) == 0, false);
-    auto t = std::make_shared<TimerState>();
-    t->event = e;
+    Access a = MakeAccess(Arg(ctx, 0), Arg(ctx, 1));
+    std::lock_guard lock(s_shareLock);
+    Zero(Arg(ctx, 3), 7);
+    s_access[Arg(ctx, 2)] = a;
+    if (a.wants)
+        CountAccess(Arg(ctx, 3), a, 1);
+}
+
+// IoCheckShareAccess(desired, share, file, SHARE_ACCESS*, update)
+GUEST_IMPORT(IoCheckShareAccess)
+{
+    Access a = MakeAccess(Arg(ctx, 0), Arg(ctx, 1));
+    uint32_t sa = Arg(ctx, 3);
+    std::lock_guard lock(s_shareLock);
+    if (a.wants)
     {
-        std::lock_guard lock(s_timerLock);
-        s_timers[e.get()] = t;
+        uint8_t open = Ld8(sa);
+        for (int i = 0; i < 3; i++)
+            if (((a.wants & (1 << i)) && Ld8(sa + 4 + i) < open) || (!(a.shares & (1 << i)) && Ld8(sa + 1 + i)))
+                return Ret(ctx, STATUS_SHARING_VIOLATION);
     }
-    St32(Arg(ctx, 0), CreateHandle(e));
+    if (Arg(ctx, 4))
+    {
+        s_access[Arg(ctx, 2)] = a;
+        if (a.wants)
+            CountAccess(sa, a, 1);
+    }
     Ret(ctx, STATUS_SUCCESS);
 }
 
-// NtSetTimerEx(handle, due_time* (100 ns: negative relative, positive absolute),
-//              apc_routine, apc_mode, apc_argument, resume, period_ms, previous_state*)
-GUEST_IMPORT(NtSetTimerEx)
+// IoRemoveShareAccess(file, SHARE_ACCESS*)
+GUEST_IMPORT(IoRemoveShareAccess)
 {
-    auto e = LookupHandleAs<KEvent>(Arg(ctx, 0), ObjType::Event);
-    std::shared_ptr<TimerState> t;
-    if (e)
-    {
-        std::lock_guard lock(s_timerLock);
-        auto it = s_timers.find(e.get());
-        if (it != s_timers.end())
-            t = it->second;
-    }
-    if (!t)
-        return Ret(ctx, STATUS_INVALID_HANDLE);
-    int64_t due = Arg(ctx, 1) ? int64_t(Ld64(Arg(ctx, 1))) : 0;
-    uint32_t apc = Arg(ctx, 2), period = Arg(ctx, 6), prevPtr = Arg(ctx, 7);
-    if (apc)
-    {
-        static std::atomic<int> logged{ 0 };
-        if (logged++ < 3)
-            Log("NtSetTimerEx: APC routine %08X not run (timers signal their event only)", apc);
-    }
-    if (prevPtr)
-        St32(prevPtr, e->signaled ? 1 : 0);
-    {
-        std::lock_guard lock(DispatchLock());
-        e->Set(false);
-    }
-    uint64_t delayNs = due < 0 ? uint64_t(-due) * 100
-                     : due > 0 ? (uint64_t(due) > CurrentFileTime() ? (uint64_t(due) - CurrentFileTime()) * 100 : 0)
-                               : 0;
-    uint64_t gen = ++t->generation;
-    std::thread([t, gen, delayNs, period] {
-        auto next = std::chrono::steady_clock::now() + std::chrono::nanoseconds(delayNs);
-        for (;;)
-        {
-            std::this_thread::sleep_until(next);
-            if (t->generation.load() != gen)
-                return;
-            SignalTimer(t->event);
-            if (!period)
-                return;
-            next += std::chrono::milliseconds(period);
-        }
-    }).detach();
-    Ret(ctx, STATUS_SUCCESS);
+    std::lock_guard lock(s_shareLock);
+    auto it = s_access.find(Arg(ctx, 0));
+    if (it == s_access.end())
+        return;
+    if (it->second.wants)
+        CountAccess(Arg(ctx, 1), it->second, -1);
+    s_access.erase(it);
 }
-
-// NtCancelTimer(handle, previous_state*)
-GUEST_IMPORT(NtCancelTimer)
-{
-    auto e = LookupHandleAs<KEvent>(Arg(ctx, 0), ObjType::Event);
-    if (!e)
-        return Ret(ctx, STATUS_INVALID_HANDLE);
-    {
-        std::lock_guard lock(s_timerLock);
-        auto it = s_timers.find(e.get());
-        if (it != s_timers.end())
-            ++it->second->generation;
-    }
-    if (Arg(ctx, 1))
-        St32(Arg(ctx, 1), e->signaled ? 1 : 0);
-    Ret(ctx, STATUS_SUCCESS);
-}
-
-// ---------------------------------------------------------------------------
-// XAM: users, voice. One local signed-in player, no friends, no voice.
-// ---------------------------------------------------------------------------
-// XamUserCheckPrivilege(user, privilege, result*): allowed, as Xenia
-GUEST_IMPORT(XamUserCheckPrivilege)
-{
-    if (Arg(ctx, 2))
-        St32(Arg(ctx, 2), 1);
-    Ret(ctx, ERROR_SUCCESS);
-}
-
-// XamUserAreUsersFriends(user, xuids*, count, result*, overlapped)
-GUEST_IMPORT(XamUserAreUsersFriends)
-{
-    if (Arg(ctx, 3))
-        St32(Arg(ctx, 3), 0);
-    Ret(ctx, ERROR_SUCCESS);
-}
-
-GUEST_IMPORT(XamVoiceCreate) { Ret(ctx, ERROR_ACCESS_DENIED); }
-GUEST_IMPORT(XamVoiceSubmitPacket) { Ret(ctx, ERROR_ACCESS_DENIED); }
-GUEST_IMPORT(XamVoiceClose) { Ret(ctx, 0); }
-GUEST_IMPORT(XamVoiceHeadsetPresent) { Ret(ctx, 0); }
-
-// The Guide's player screens: there's no Guide.
-GUEST_IMPORT(XamShowPlayersUI) { Log("XamShowPlayersUI: no guide UI; ignored"); Ret(ctx, ERROR_SUCCESS); }
-GUEST_IMPORT(XamShowPlayerReviewUI) { Log("XamShowPlayerReviewUI: no guide UI; ignored"); Ret(ctx, ERROR_SUCCESS); }

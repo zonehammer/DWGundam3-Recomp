@@ -62,14 +62,14 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/.git/HEAD)
         endif()
     endif()
 endif()
-message(STATUS "DWG3 Recomp ${DWG3_VERSION_STRING}")
+message(STATUS "Dynasty Warriors: Gundam 3 Recomp ${DWG3_VERSION_STRING}")
 
 # The generated code relies on GNU extensions (weak/alias attributes, __int128,
 # __builtin_*), so the whole project is built with Clang. On Windows that means
 # clang-cl from Visual Studio's "C++ Clang tools for Windows" component.
 if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     message(FATAL_ERROR
-        "DWG3 Recomp must be built with Clang.\n"
+        "Dynasty Warriors: Gundam 3 Recomp must be built with Clang.\n"
         "Windows: install Visual Studio 2022 with 'C++ Clang tools for Windows', then configure with\n"
         "  cmake -B build -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release")
 endif()
@@ -187,7 +187,7 @@ endif()
 include(cmake/sdl.cmake)
 
 # ---------------------------------------------------------------------------
-# DWG3 Launcher: settings window that edits dwg3.ini and starts the game (Windows)
+# Lost Planet 2 Launcher: settings window that edits dwg3.ini and starts the game (Windows)
 # ---------------------------------------------------------------------------
 if(WIN32)
     enable_language(RC)
@@ -195,7 +195,20 @@ if(WIN32)
     set_target_properties(DWG3Launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/runtime)
     target_compile_definitions(DWG3Launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
     target_include_directories(DWG3Launcher PRIVATE ${DWG3_VERSION_INCLUDE} ${CMAKE_SOURCE_DIR}/runtime/src)
-    target_link_libraries(DWG3Launcher PRIVATE comctl32 comdlg32 shell32 winhttp advapi32 winmm ole32 windowscodecs uuid dxgi)
+    # The launcher's banner (the project's own art, not the game's) goes next to it, if there is one.
+    # A local launcher_banner.png / .jpg (your own picture, kept out of git) works too.
+    foreach(_banner launcher_banner.jpg launcher_banner.png)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_banner})
+            add_custom_command(TARGET DWG3Launcher POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_banner}
+                        $<TARGET_FILE_DIR:DWG3Launcher>/${_banner})
+        endif()
+    endforeach()
+    target_link_libraries(DWG3Launcher PRIVATE comctl32 comdlg32 shell32 winhttp advapi32 winmm ole32 windowscodecs uuid dxgi gdiplus)
+    if(DWG3_HAVE_SDL)   # controllers in the launcher, as in the game
+        target_link_libraries(DWG3Launcher PRIVATE SDL2::SDL2-static)
+        target_compile_definitions(DWG3Launcher PRIVATE LAUNCHER_HAVE_SDL=1)
+    endif()
     # Icon: launcher/game.ico, or your own launcher/launcher.ico (not in git) instead.
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/launcher.ico)
         set_source_files_properties(launcher/launcher.rc PROPERTIES COMPILE_DEFINITIONS DWG3_LAUNCHER_ICON
@@ -206,13 +219,6 @@ if(WIN32)
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/launcher)
     target_compile_definitions(DWG3Launcher PRIVATE DWG3_VI_LAUNCHER)
-    # The launcher's banner (the project's own art, not the game's) goes next to it.
-    # (None yet: the launcher draws its own header until there is one.)
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/launcher_banner.jpg)
-        add_custom_command(TARGET DWG3Launcher POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/launcher/launcher_banner.jpg
-                    $<TARGET_FILE_DIR:DWG3Launcher>/launcher_banner.jpg)
-    endif()
     if(MINGW)
         # Release builds drop the symbol/debug sections (smaller, fewer antivirus false positives).
         target_link_options(DWG3Launcher PRIVATE -municode $<$<CONFIG:Release>:-s>)
@@ -222,7 +228,7 @@ if(WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
-# DWG3 Setup: downloads the tools and the source, builds from the player's ISO
+# Lost Planet 2 Setup: downloads the tools and the source, builds from the player's ISO
 # (Windows). Contains nothing from the game; published with each release.
 # ---------------------------------------------------------------------------
 if(WIN32)

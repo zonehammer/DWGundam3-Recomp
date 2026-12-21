@@ -87,6 +87,26 @@ GUEST_IMPORT(XexGetModuleHandle)
     Ret(ctx, h ? STATUS_SUCCESS : STATUS_UNSUCCESSFUL);
 }
 
+// XexLoadImage(const char* name, flags, min_version, HANDLE* out): the modules that
+// are always there; there are no others to load.
+GUEST_IMPORT(XexLoadImage)
+{
+    std::string name = ReadCString(Arg(ctx, 0));
+    uint32_t h = name == "xam.xex" ? kXamModuleHandle : name == "default.xex" ? g_module.ldrEntry : 0;
+    if (!h)
+        Log("XexLoadImage(\"%s\"): not available", name.c_str());
+    if (Arg(ctx, 3))
+        St32(Arg(ctx, 3), h);
+    Ret(ctx, h ? STATUS_SUCCESS : STATUS_NO_SUCH_FILE);
+}
+
+// XexUnloadImage(module): those modules stay loaded.
+GUEST_IMPORT(XexUnloadImage)
+{
+    uint32_t h = Arg(ctx, 0);
+    Ret(ctx, h && (h == kXamModuleHandle || h == g_module.ldrEntry) ? STATUS_SUCCESS : STATUS_INVALID_HANDLE);
+}
+
 // XexGetProcedureAddress(module, ordinal, void** out)
 GUEST_IMPORT(XexGetProcedureAddress)
 {
@@ -306,7 +326,7 @@ GUEST_IMPORT(XamNotifyCreateListener)
     {
         std::lock_guard lock(DispatchLock());
         s_listeners.push_back(l);
-#if GAME_FR
+#if GAME_FR || GAME_JWSH || GAME_LP2
         // The console's startup notifications, for the first listener that takes
         // system ones (as Xenia does): system UI on and off, sign-in changed and
         // input devices changed, each twice. Fracture's front end waits for the

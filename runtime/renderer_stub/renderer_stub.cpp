@@ -20,7 +20,7 @@ namespace dwg3::renderer
     void SetResolveReadback(bool) {}
     uint32_t EarlyVblanks() { return 0; }
     bool PacingBins(int, uint32_t*) { return false; }
-    void SetPresentInterval(uint32_t) {}
+    void SetPresentInterval(uint32_t, double) {}
     bool GpuTimes(uint64_t*, uint64_t& frames) { frames = 0; return false; }
     bool VideoMemory(uint64_t&, uint64_t&) { return false; }
     void SetResolutionScale(uint32_t) {}

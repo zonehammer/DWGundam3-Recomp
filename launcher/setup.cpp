@@ -1,11 +1,11 @@
-// DWG3 Setup: one window that turns a Dynasty Warriors: Gundam 3 disc image into a playable build.
+// Lost Planet 2 Setup: one window that turns a Lost Planet 2 disc image into a playable build.
 //
 // Pick the ISO (or an already extracted disc folder) and a folder, press
 // Install. Setup then
 //   1. gets the tools: Git, CMake, Ninja, Clang (llvm-mingw) and Python - the
 //      ones already installed are used, the rest are downloaded (latest
 //      releases, from GitHub and nuget.org) into <folder>\tools,
-//   2. clones (or updates) github.com/zonehammer/DWGundam3-Recomp into <folder>\DWGundam3-Recomp
+//   2. clones (or updates) github.com/zonehammer/DWGundam3-Recomp into <folder>\dwg3-recomp
 //      and checks out the latest release,
 //   3. runs tools\build.py --iso <ISO or folder> there (extract or copy, recompile, build),
 //   4. adds a desktop shortcut to the launcher, and if asked, deletes what only
@@ -56,7 +56,7 @@ namespace fs = std::filesystem;
 
 namespace
 {
-    constexpr wchar_t kTitle[] = L"Dynasty Warriors Gundam 3 Recompiled Setup";
+    constexpr wchar_t kTitle[] = L"Dynasty Warriors: Gundam 3 Recompiled Setup";
     constexpr char kRepoUrl[] = "https://github.com/zonehammer/DWGundam3-Recomp.git";
 
     enum
@@ -468,7 +468,7 @@ namespace
             return;
         link->SetPath(target.c_str());
         link->SetWorkingDirectory(target.parent_path().c_str());
-        link->SetDescription(L"Dynasty Warriors Gundam 3 Recompiled");
+        link->SetDescription(L"Dynasty Warriors: Gundam 3 Recompiled");
         IPersistFile* file = nullptr;
         if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file))))
         {
@@ -509,14 +509,14 @@ namespace
                 std::lock_guard lock(s_logLock);
                 s_logFile.open(root / "setup.log", std::ios::app);
             }
-            Log(L"Dynasty Warriors Gundam 3 Recompiled Setup, installing to " + root.wstring());
-            fs::path repo = root / L"DWGundam3-Recomp";
+            Log(L"Dynasty Warriors: Gundam 3 Recompiled Setup, installing to " + root.wstring());
+            fs::path repo = root / L"dwg3-recomp";
             bool haveGame = fs::exists(repo / L"game" / L"extracted" / L"default.xex", ec);
             if (!haveGame && (iso.empty() || !fs::exists(iso, ec)))
                 Fail(L"Choose your Dynasty Warriors: Gundam 3 disc image (.iso) or extracted disc folder first.");
             ULARGE_INTEGER freeBytes{};
             GetDiskFreeSpaceExW(root.c_str(), &freeBytes, nullptr, nullptr);
-            uint64_t need = (haveGame ? 4ull : 8ull) << 30;
+            uint64_t need = (haveGame ? 5ull : 12ull) << 30;
             if (s_headless && freeBytes.QuadPart && freeBytes.QuadPart < need)
                 Log(L"Only " + std::to_wstring(freeBytes.QuadPart >> 30) + L" GB free on this drive; about " +
                     std::to_wstring(need >> 30) + L" GB is needed. Trying anyway.");
@@ -641,7 +641,7 @@ namespace
                 fs::remove(iso, ec);
                 Log(ec ? L"Couldn't delete the disc image " + iso.wstring() : L"Deleted the disc image " + iso.wstring());
                 if (!ec)
-                    message += L"\n\nThe disc image was deleted (the game's files are in DWGundam3-Recomp\\game\\extracted).";
+                    message += L"\n\nThe disc image was deleted (the game's files are in dwg3-recomp\\game\\extracted).";
             }
             ok = true;
         }
@@ -739,7 +739,7 @@ namespace
     {
         fs::path dir = PickFolder();
         if (!dir.empty())
-            SetWindowTextW(Item(kDir), (dir.filename() == L"DWG3-Recomp" ? dir : dir / L"DWG3-Recomp").c_str());
+            SetWindowTextW(Item(kDir), (dir.filename() == L"dwg3-recomp" ? dir : dir / L"dwg3-recomp").c_str());
     }
 
     // The source choice: ISO or folder (the "delete the disc image" option only
@@ -748,8 +748,8 @@ namespace
     {
         bool folder = FromFolder();
         SetWindowTextW(Item(kSourceNote), folder
-                           ? L"The folder with default.xex and the resources folder (from extract-xiso, Xenia, etc.). It's copied."
-                           : L"A dump of your own Xbox 360 disc of Dynasty Warriors: Gundam 3 (2010).");
+                           ? L"The folder with default.xex and the nativeXenon folder (from extract-xiso, Xenia, etc.). It's copied."
+                           : L"A dump of your own Xbox 360 disc of Dynasty Warriors: Gundam 3 (2011).");
         EnableWindow(Item(kDeleteIso), !folder && !s_busy);
         if (folder)
             SendMessageW(Item(kDeleteIso), BM_SETCHECK, BST_UNCHECKED, 0);
@@ -765,7 +765,7 @@ namespace
         ULARGE_INTEGER freeBytes{};
         std::wstring text;
         if (!dir.empty() && GetDiskFreeSpaceExW(dir.c_str(), &freeBytes, nullptr, nullptr))
-            text = dwg3::maintenance::Size(freeBytes.QuadPart) + L" free on that drive; about 8 GB is needed (4 GB once "
+            text = dwg3::maintenance::Size(freeBytes.QuadPart) + L" free on that drive; about 12 GB is needed (5 GB once "
                                                                  L"the disc is extracted).";
         SetWindowTextW(Item(kFree), text.c_str());
     }
@@ -836,7 +836,7 @@ namespace
         if (std::any_of(d.begin(), d.end(), [](wchar_t c) { return c > 127; }) &&
             MessageBoxW(s_window,
                         L"The folder's path has non-English characters, which some build tools can't handle. "
-                        L"A folder like C:\\DWG3-Recomp is safer. Continue anyway?",
+                        L"A folder like C:\\dwg3-recomp is safer. Continue anyway?",
                         kTitle, MB_YESNO | MB_ICONWARNING) != IDYES)
             return;
         auto checked = [](int id) { return SendMessageW(Item(id), BM_GETCHECK, 0, 0) == BST_CHECKED; };
@@ -986,16 +986,16 @@ namespace
 
     fs::path DefaultFolder()
     {
-        // Next to an existing install if Setup sits in one; otherwise C:\DWG3-Recomp
+        // Next to an existing install if Setup sits in one; otherwise C:\dwg3-recomp
         // (short, no spaces - the build tools like that best).
         wchar_t self[MAX_PATH];
         GetModuleFileNameW(nullptr, self, MAX_PATH);
         fs::path here = fs::path(self).parent_path();
         std::error_code ec;
-        if (fs::exists(here / L"DWGundam3-Recomp" / L".git", ec)) return here;
+        if (fs::exists(here / L"dwg3-recomp" / L".git", ec)) return here;
         wchar_t drive[8] = L"C:";
         GetEnvironmentVariableW(L"SystemDrive", drive, 8);
-        return fs::path(std::wstring(drive) + L"\\DWG3-Recomp");
+        return fs::path(std::wstring(drive) + L"\\dwg3-recomp");
     }
 }
 
@@ -1011,7 +1011,7 @@ namespace
             s_stdout = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     }
 
-    fs::path BuiltGame(const fs::path& root) { return root / L"DWGundam3-Recomp" / L"build" / L"runtime" / L"DWG3Recomp.exe"; }
+    fs::path BuiltGame(const fs::path& root) { return root / L"dwg3-recomp" / L"build" / L"runtime" / L"DWG3Recomp.exe"; }
 
     // --prepare --game=<copy> --out <folder>
     int PrepareHeadless(const fs::path& game, const fs::path& root)
@@ -1024,7 +1024,7 @@ namespace
             return 1;
         }
         std::error_code ec;
-        fs::path repo = root / L"DWGundam3-Recomp";
+        fs::path repo = root / L"dwg3-recomp";
         if (fs::exists(repo / L"game" / L"extracted" / L"default.xex", ec) && fs::exists(BuiltGame(root), ec))
         {
             std::ifstream marker(BuiltMarker(repo));
@@ -1155,7 +1155,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     HWND icon = Make(L"STATIC", L"", SS_ICON, 16, 12, 48, 48, 0);
     SendMessageW(icon, STM_SETICON,
                  WPARAM(LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, 48, 48, LR_DEFAULTCOLOR)), 0);
-    HWND name = Make(L"STATIC", L"Dynasty Warriors Gundam 3 Recompiled Setup", 0, 76, 14, 540, 26, 0);
+    HWND name = Make(L"STATIC", L"Dynasty Warriors: Gundam 3 Recompiled Setup", 0, 76, 14, 540, 26, 0);
     SendMessageW(name, WM_SETFONT, WPARAM(s_titleFont), TRUE);
     dwg3::theme::SetAccent(name);
     Make(L"STATIC",
@@ -1208,7 +1208,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
 
     // Already installed there: offer an update (no disc needed).
     std::error_code ec;
-    fs::path existing = fs::path(Text(kDir)) / L"DWGundam3-Recomp";
+    fs::path existing = fs::path(Text(kDir)) / L"dwg3-recomp";
     if (fs::exists(existing / L"game" / L"extracted" / L"default.xex", ec))
     {
         SetWindowTextW(Item(kInstall), L"Update");

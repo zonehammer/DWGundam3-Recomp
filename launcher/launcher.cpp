@@ -1,15 +1,17 @@
-// DWG3 Launcher: a small settings window that edits dwg3.ini (the same file the
-// in-game F1 overlay uses) and starts DWG3Recomp.exe. Plain Win32 controls, no
-// dependencies. Keys it doesn't know are kept as they are.
+// Lost Planet 2 Launcher: a small settings window that edits dwg3.ini (the same file the
+// in-game F1 overlay uses) and starts DWG3Recomp.exe. Drawn like the F1 menu
+// (menu_ui.h); plain Win32, no dependencies.
 #ifndef UNICODE
 #define UNICODE
 #endif
 #define NOMINMAX
 #include "dwg3_version.h"
+#include "game.h"
 #include "keybinds.h"
 #include "gpu_info.h"
 #include "maintenance.h"
 #include "theme.h"
+#include "menu_ui.h"
 #include <windows.h>
 #include <commdlg.h>
 #include <shlobj.h>
@@ -33,6 +35,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "pad.h"   // needs the standard headers and NOMINMAX from above
 
 namespace fs = std::filesystem;
 
@@ -101,7 +104,7 @@ namespace
             if (!out)
                 return false;
             if (lines.empty())
-                out << "# DWG3 Recomp options (F1, or Back + Start on a controller, opens the settings overlay in game)\n";
+                out << "# Dynasty Warriors: Gundam 3 Recomp options (F1 in game opens the settings overlay)\n";
             for (auto& line : lines)
                 out << line << "\n";
             return bool(out);
@@ -112,13 +115,14 @@ namespace
     enum : int
     {
         kFps = 100, kResolution, kFullscreen, kShowFps,
-        kFilter, kSharpness, kSharpnessValue, kAntialiasing,
-        kMouseAim, kSensitivity, kSensitivityValue, kInvertY, kVibration,
-        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kBrightnessValue, kContrast, kContrastValue, kGamma, kGammaValue, kSaturation, kSaturationValue, kFov, kFovValue, kAsyncShaders, kShaderPreload, kLanguage,
+        kFilter, kSharpness, kAntialiasing,
+        kMouseAim, kMouseNative, kSensitivity, kInvertY, kVibration,
+        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kScreenFilter, kFilterStrength, kFov, kAsyncShaders, kShaderPreload, kLanguage,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
-        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kGodMode, kInfiniteAmmo, kExtraDamage, kSpecialSkin, kWidescreen, kWidescreenHud, kMouseNative,
+        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kHelp, kTabFirst,   // the sections, in order
         kMenuOpenSaves = 500, kMenuBackup, kMenuImportZip, kMenuImportFolder, kMenuClearShaders, kMenuFreeSpace,
+
         kKeyFirst = 300,                       // one combo per keybinds action
         kKeysOk = kKeyFirst + dwg3::keybinds::kActionCount, kKeysReset, kKeysCancel,
         kMouseFirst = 400,                     // one combo per mouse button
@@ -137,15 +141,17 @@ namespace
 
     HWND s_parent = nullptr;   // where Make() puts controls (the main window or the keyboard window)
 
-    int s_bannerHeight = 0;
-    constexpr int kWindowHeight = 678;   // logical pixels of controls below the banner
-
+    // Screen filters offered (ids in dwg3.ini / dwg3_colour.h).
+    constexpr int kFilterIds[] = { 0, 1, 2, 3, 5, 9 };
+    inline int FilterIndex(int id)
+    {
+        for (int i = 0; i < int(std::size(kFilterIds)); i++)
+            if (kFilterIds[i] == id)
+                return i;
+        return 0;
+    }
     HWND Make(const wchar_t* cls, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id)
     {
-        if (s_parent == s_window)
-        {
-            y += s_bannerHeight;
-        }
         HWND h_ = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, S(x), S(y), S(w), S(h), s_parent,
                                   reinterpret_cast<HMENU>(intptr_t(id)), GetModuleHandleW(nullptr), nullptr);
         SendMessageW(h_, WM_SETFONT, WPARAM(s_font), TRUE);
@@ -237,6 +243,7 @@ namespace
                     s_ini.SetString(std::string("key_") + dwg3::keybinds::kActions[i].id, SelectedKey(i));
                 for (int b = 0; b < 5; b++)
                     s_ini.SetString(dwg3::keybinds::kMouseButtons[b].id, SelectedMouse(b));
+                s_ini.Set("controls", dwg3::keybinds::kControlsVersion);
                 CloseKeys();
                 return 0;
             case kKeysReset:
@@ -291,13 +298,19 @@ namespace
                                        s_window, nullptr, GetModuleHandleW(nullptr), nullptr);
         dwg3::theme::DarkTitleBar(s_keysWindow);
         s_parent = s_keysWindow;
+        // A settings file from before the new default keys (as options.cpp): old defaults move on.
+        const bool oldKeys = s_ini.Get("controls", 1) < dwg3::keybinds::kControlsVersion;
+        auto bound = [&](const std::string& key, const char* old, const char* fallback) {
+            std::string v = s_ini.GetString(key, fallback);
+            return oldKeys && v == old ? std::string(fallback) : v;
+        };
         for (int i = 0; i < dwg3::keybinds::kActionCount; i++)
         {
             int x = (i % 2) * 280 + 12, y = (i / 2) * 30 + 12;
             Make(L"STATIC", Wide(dwg3::keybinds::kActions[i].label).c_str(), SS_LEFT, x, y + 3, 120, 18, 0);
             Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 124, y, 136, 300, kKeyFirst + i);
             std::string key = std::string("key_") + dwg3::keybinds::kActions[i].id;
-            SelectKey(i, s_ini.GetString(key, dwg3::keybinds::kActions[i].fallback));
+            SelectKey(i, bound(key, dwg3::keybinds::kOldKeys[i], dwg3::keybinds::kActions[i].fallback));
         }
         int my = kRows * 30 + 18;
         Make(L"STATIC", L"Mouse buttons (each presses a controller button)", SS_LEFT, 12, my, 400, 18, 0);
@@ -306,7 +319,7 @@ namespace
             int x = (b % 2) * 280 + 12, y = my + 24 + (b / 2) * 30;
             Make(L"STATIC", Wide(dwg3::keybinds::kMouseButtons[b].label).c_str(), SS_LEFT, x, y + 3, 120, 18, 0);
             Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x + 124, y, 136, 300, kMouseFirst + b);
-            SelectMouse(b, s_ini.GetString(dwg3::keybinds::kMouseButtons[b].id, dwg3::keybinds::kMouseButtons[b].fallback));
+            SelectMouse(b, bound(dwg3::keybinds::kMouseButtons[b].id, dwg3::keybinds::kOldMouse[b], dwg3::keybinds::kMouseButtons[b].fallback));
         }
         int by = my + 24 + kMouseRows * 30 + 4;
         Make(L"BUTTON", L"Reset to defaults", BS_PUSHBUTTON | WS_TABSTOP, 12, by, 140, 28, kKeysReset);
@@ -317,47 +330,69 @@ namespace
         ShowWindow(s_keysWindow, SW_SHOW);
     }
 
-    void Label(const wchar_t* text, int x, int y, int w = 110) { Make(L"STATIC", text, SS_LEFT, x, y + 3, w, 18, 0); }
+    // ---- The options, a section at a time (menu_ui.h draws them) ----
+    struct Section { const wchar_t* name; const wchar_t* help; std::vector<HWND> rows; };
+    std::vector<Section> s_sections;
+    int s_section = 0;
 
-    HWND Combo(int id, int x, int y, int w, std::initializer_list<const wchar_t*> items, int selected)
+    void AddSection(const wchar_t* name, const wchar_t* help)
     {
-        HWND c = Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, x, y, w, 200, id);
+        dwg3::ui::Make(s_window, dwg3::ui::Kind::Tab, kTabFirst + int(s_sections.size()), name, 0, 0, 10, 10, help);
+        s_sections.push_back({ name, help, {} });
+    }
+    HWND AddRow(dwg3::ui::Kind kind, int id, const wchar_t* label, const wchar_t* help)
+    {
+        auto& rows = s_sections.back().rows;
+        HWND h = dwg3::ui::Make(s_window, kind, id, label, dwg3::ui::kPanelX, dwg3::ui::kPanelY + dwg3::ui::kRowH * float(rows.size()), dwg3::ui::kRowW, dwg3::ui::kRowH, help);
+        rows.push_back(h);
+        return h;
+    }
+    HWND Combo(int id, const wchar_t* label, std::initializer_list<const wchar_t*> items, int selected, const wchar_t* help)
+    {
+        HWND c = AddRow(dwg3::ui::Kind::List, id, label, help);
         for (auto* item : items)
             SendMessageW(c, CB_ADDSTRING, 0, LPARAM(item));
         SendMessageW(c, CB_SETCURSEL, WPARAM(selected), 0);
         return c;
     }
-
-    HWND Check(int id, const wchar_t* text, int x, int y, bool on, int w = 250)
+    void Check(int id, const wchar_t* label, bool on, const wchar_t* help)
     {
-        HWND c = Make(L"BUTTON", text, BS_AUTOCHECKBOX | WS_TABSTOP, x, y, w, 20, id);
-        SendMessageW(c, BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0);
-        return c;
+        SendMessageW(AddRow(dwg3::ui::Kind::Check, id, label, help), BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0);
     }
-
-    void UpdateValueLabel(int sliderId, int labelId, const wchar_t* suffix)
+    void Slider(int id, const wchar_t* label, int lo, int hi, int value, const wchar_t* suffix, const wchar_t* help)
     {
-        int v = int(SendMessageW(Item(sliderId), TBM_GETPOS, 0, 0));
-        wchar_t text[32];
-        std::swprintf(text, 32, L"%d%s", v, suffix);
-        SetWindowTextW(Item(labelId), text);
-    }
-
-    void Slider(int id, int labelId, int x, int y, int w, int lo, int hi, int value, const wchar_t* suffix)
-    {
-        HWND t = Make(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, x, y, w, 24, id);
+        HWND t = AddRow(dwg3::ui::Kind::Slider, id, label, help);
+        dwg3::ui::Data(t)->suffix = suffix;
         SendMessageW(t, TBM_SETRANGE, TRUE, MAKELPARAM(lo, hi));
-        SendMessageW(t, TBM_SETPAGESIZE, 0, 10);
         SendMessageW(t, TBM_SETPOS, TRUE, value);
-        Make(L"STATIC", L"", SS_LEFT, x + w + 4, y + 3, 44, 18, labelId);
-        UpdateValueLabel(id, labelId, suffix);
+    }
+    void Button(int id, const wchar_t* label, const wchar_t* button, const wchar_t* help)
+    {
+        dwg3::ui::Data(AddRow(dwg3::ui::Kind::Button, id, label, help))->button = button;
     }
 
-    // A section: a stone panel with an orange heading (painted by the window).
-    void Group(const wchar_t* title, int x, int y, int w, int h)
+    // Opens a section: its options, and the ring, the line and the heading drawn for it.
+    void ShowSection(int pick)
     {
-        int top = s_parent == s_window ? s_bannerHeight : 0;
-        dwg3::theme::AddSection(s_parent, RECT{ S(x), S(y + top), S(x + w), S(y + h + top) }, title);
+        using namespace dwg3::ui;
+        const int count = int(s_sections.size());
+        s_section = std::clamp(pick, 0, count - 1);
+        s_sectionHelp = s_sections[size_t(s_section)].help;
+        PaintSection(s_sections[size_t(s_section)].name, s_section, count);
+        SendMessageW(s_window, WM_SETREDRAW, FALSE, 0);
+        for (int i = 0; i < count; i++)
+        {
+            HWND tab = Item(kTabFirst + i);
+            Data(tab)->on = i == s_section;
+            const float dy = ItemY(i, count) - kRingY, half = std::sqrt(kRingR * kRingR - dy * dy) - 20;
+            SetWindowPos(tab, nullptr, K(kRingX - half), K(kRingY + dy - kPitch * 0.45f), K(half * 2), K(kPitch * 0.9f), SWP_NOZORDER | SWP_NOACTIVATE);
+            for (HWND row : s_sections[size_t(i)].rows)
+                ShowWindow(row, i == s_section ? SW_SHOWNA : SW_HIDE);
+        }
+        SendMessageW(s_window, WM_SETREDRAW, TRUE, 0);
+        if (s_help)
+            SetWindowTextW(s_help, s_sectionHelp.c_str());
+        RedrawWindow(s_window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_ERASE);
     }
 
     // game/extracted above the launcher's folder (as DWG3Recomp.exe looks for it).
@@ -374,51 +409,18 @@ namespace
         return {};
     }
 
-    // ---- Banner ----
-    // The picture across the top: launcher_banner.png / .jpg next to the
-    // launcher if you put one there, otherwise the game's own dashboard
-    // background, read from your disc (game\extracted\nxeart) when the
-    // launcher starts. Nothing of the game is stored with the launcher.
-    constexpr int kBannerWidth = 690, kBannerHeight = 150;
-    HBITMAP s_banner = nullptr;
-
+    // ---- The picture ----
+    // Behind the heading: launcher_banner.png / .jpg next to the launcher (the
+    // project's own art; put your own there if you like).
     std::vector<uint8_t> ReadAll(const fs::path& path)
     {
         std::ifstream f(path, std::ios::binary);
         return std::vector<uint8_t>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
     }
 
-    // nxebg.jpg from the disc's NXE art package (an STFS package whose file
-    // table and files are in consecutive 4 KB blocks).
-    std::vector<uint8_t> DashboardBackground()
-    {
-        if (s_gameDir.empty())
-            return {};
-        std::vector<uint8_t> d = ReadAll(s_gameDir / "nxeart");
-        if (d.size() < 0x10000 || (std::memcmp(d.data(), "PIRS", 4) && std::memcmp(d.data(), "LIVE", 4) &&
-                                   std::memcmp(d.data(), "CON ", 4)))
-            return {};
-        static const char kName[] = "nxebg.jpg";
-        for (size_t entry = 0x1000; entry + 0x40 <= d.size(); entry += 0x40)
-        {
-            if (std::memcmp(&d[entry], kName, sizeof(kName)))
-                continue;
-            size_t table = entry & ~size_t(0xFFF);   // the file table is block 0
-            size_t block = d[entry + 0x2F] | (d[entry + 0x30] << 8) | (d[entry + 0x31] << 16);
-            size_t size = (size_t(d[entry + 0x34]) << 24) | (d[entry + 0x35] << 16) | (d[entry + 0x36] << 8) |
-                          d[entry + 0x37];
-            size_t start = table + block * 0x1000;
-            if (size < 4 || start + size > d.size() || d[start] != 0xFF || d[start + 1] != 0xD8 ||
-                d[start + size - 2] != 0xFF || d[start + size - 1] != 0xD9)
-                return {};   // not stored in one piece: no banner rather than a broken one
-            return std::vector<uint8_t>(d.begin() + start, d.begin() + start + size);
-        }
-        return {};
-    }
-
-    // Decodes an image, crops it to the banner's shape (from the top, or the
-    // middle for your own picture) and scales it to width x height pixels.
-    HBITMAP DecodeBanner(const std::vector<uint8_t>& data, bool fromTop, int width, int height)
+    // Decodes an image, crops it to the space's shape (its middle) and scales it to
+    // width x height pixels.
+    HBITMAP DecodeBanner(const std::vector<uint8_t>& data, int width, int height)
     {
         IWICImagingFactory* wic = nullptr;
         if (data.empty() || FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
@@ -450,7 +452,7 @@ namespace
             else
             {
                 crop.Height = INT(uint64_t(w) * height / width);
-                crop.Y = fromTop ? 0 : (INT(h) - crop.Height) / 2;
+                crop.Y = (INT(h) - crop.Height) / 2;
             }
             std::vector<uint8_t> pixels(size_t(width) * height * 4);
             if (SUCCEEDED(wic->CreateBitmapClipper(&clipper)) && SUCCEEDED(clipper->Initialize(converter, &crop)) &&
@@ -479,40 +481,18 @@ namespace
         return result;
     }
 
-    void LoadBanner()
+    void PaintBackground()
     {
+        HBITMAP art = nullptr;
         for (const char* name : { "launcher_banner.png", "launcher_banner.jpg", "launcher_banner.jpeg" })
-            if (fs::exists(s_dir / name))
-                if ((s_banner = DecodeBanner(ReadAll(s_dir / name), false, S(kBannerWidth), S(kBannerHeight))))
-                    break;
-        if (!s_banner)
-            s_banner = DecodeBanner(DashboardBackground(), true, S(kBannerWidth), S(kBannerHeight));
-        if (!s_banner)
-        {
-            // Dynasty Warriors: Gundam 3's disc has no dashboard art: the launcher's own, drawn here.
-            HICON icon = HICON(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, S(256), S(256), 0));
-            s_banner = dwg3::theme::MakeBanner(S(kBannerWidth), S(kBannerHeight), icon, L"RECOMPILED");
-            if (icon)
-                DestroyIcon(icon);
-        }
-        s_bannerHeight = s_banner ? kBannerHeight : 0;
+            if (!art && fs::exists(s_dir / name))
+                art = DecodeBanner(ReadAll(s_dir / name), dwg3::ui::K(dwg3::ui::kArtW), dwg3::ui::K(dwg3::ui::kHeadH));
+        dwg3::ui::PaintPage(art, std::wstring(DWG3_VERSION, DWG3_VERSION + std::strlen(DWG3_VERSION)));
+        if (art)
+            DeleteObject(art);
     }
 
-    void PaintBanner(HWND hwnd)
-    {
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd, &ps);
-        if (s_banner)
-        {
-            HDC mem = CreateCompatibleDC(dc);
-            HGDIOBJ old = SelectObject(mem, s_banner);
-            BitBlt(dc, 0, 0, S(kBannerWidth), S(kBannerHeight), mem, 0, 0, SRCCOPY);
-            SelectObject(mem, old);
-            DeleteDC(mem);
-        }
-        dwg3::theme::PaintSections(hwnd, dc, s_font, s_scale);
-        EndPaint(hwnd, &ps);
-    }
+    std::wstring s_padGuide;   // what the controller's buttons do, while one is connected
 
     void UpdateStatus()
     {
@@ -521,6 +501,8 @@ namespace
             text = L"DWG3Recomp.exe is missing - the launcher must be next to it.";
         else if (s_gameDir.empty())
             text = L"Game files not found: put your extracted disc in game\\extracted (with default.xex).";
+        else if (!s_padGuide.empty())
+            text = s_padGuide;
         else
             text = L"Game files: " + s_gameDir.wstring();
         SetWindowTextW(Item(kStatus), text.c_str());
@@ -550,17 +532,17 @@ namespace
         s_ini.Set("contrast", Pos(kContrast));
         s_ini.Set("gamma", Pos(kGamma));
         s_ini.Set("saturation", Pos(kSaturation));
+#if !GAME_FR
+        s_ini.Set("screen_filter", kFilterIds[std::clamp(Selected(kScreenFilter), 0, int(std::size(kFilterIds)) - 1)]);
+        s_ini.Set("screen_filter_strength", Pos(kFilterStrength));
+#endif
         s_ini.Set("field_of_view", Pos(kFov));
         s_ini.Set("button_prompts", Selected(kPrompts));
         s_ini.Set("mouse_invert_y", Checked(kInvertY));
-        s_ini.Set("vibration", Checked(kVibration));
-        s_ini.Set("widescreen", Checked(kWidescreen));
-        s_ini.Set("widescreen_hud", Checked(kWidescreenHud));
+#if GAME_LP2
         s_ini.Set("mouse_native", Checked(kMouseNative));
-        s_ini.Set("god_mode", Checked(kGodMode));          // F1 > Cheats has the same four
-        s_ini.Set("infinite_ammo", Checked(kInfiniteAmmo));
-        s_ini.Set("extra_damage", Checked(kExtraDamage));
-        s_ini.Set("special_skin", Checked(kSpecialSkin));
+#endif
+        s_ini.Set("vibration", Checked(kVibration));
         s_ini.Set("shader_cache", Checked(kShaderCache));
         s_ini.Set("video_mode", Checked(kVideoMode));
         s_ini.Set("achievement_popups", Checked(kPopups));
@@ -574,12 +556,24 @@ namespace
             int pick = Selected(kLanguage);
             s_ini.Set("language", kLanguageIds[pick >= 0 && pick < 6 ? pick : 0]);
         }
+#if GAME_LP2
+        s_ini.Set("god_mode", Checked(kCheatGod));
+        s_ini.Set("infinite_ammo", Checked(kCheatAmmo));
+        s_ini.Set("infinite_energy", Checked(kCheatEnergy));
+        s_ini.Set("infinite_gauge", Checked(kCheatGauge));
+#endif
+#if GAME_JWSH
+        s_ini.Set("god_mode", Checked(kCheatGod));
+        s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
+        s_ini.Set("infinite_tequila", Checked(kCheatTequila));
+        s_ini.Set("fast_bombs", Checked(kCheatBombs));
+#endif
         s_ini.Set("suit_colour", std::max(0, Selected(kSuit)));
         s_ini.Set("plate_shade", std::max(0, Selected(kPlates)));
         s_ini.Set("skin_colour", std::max(0, Selected(kSkin)));
         s_ini.SetString("monitor", ChosenMonitor(Selected(kMonitor)));
         if (!s_ini.Save(s_iniPath))
-            MessageBoxW(s_window, L"Could not save dwg3.ini.", L"DWG3 Launcher", MB_ICONERROR);
+            MessageBoxW(s_window, L"Could not save dwg3.ini.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONERROR);
     }
 
     void Play()
@@ -591,7 +585,7 @@ namespace
         PROCESS_INFORMATION pi{};
         if (!CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, s_dir.c_str(), &si, &pi))
         {
-            MessageBoxW(s_window, L"Could not start DWG3Recomp.exe.", L"DWG3 Launcher", MB_ICONERROR);
+            MessageBoxW(s_window, L"Could not start DWG3Recomp.exe.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONERROR);
             return;
         }
         CloseHandle(pi.hThread);
@@ -673,11 +667,11 @@ namespace
     {
         if (!HaveSaves())
         {
-            MessageBoxW(s_window, L"There are no saves yet.", L"DWG3 Launcher", MB_ICONINFORMATION);
+            MessageBoxW(s_window, L"There are no saves yet.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONINFORMATION);
             return;
         }
         wchar_t file[MAX_PATH] = {};
-        std::wstring name = L"DWG3-saves-" + Stamp() + L".zip";
+        std::wstring name = L"Dynasty Warriors: Gundam 3-saves-" + Stamp() + L".zip";
         wcsncpy(file, name.c_str(), MAX_PATH - 1);
         wchar_t docs[MAX_PATH] = {};
         SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs);
@@ -695,11 +689,11 @@ namespace
         {
             std::wstring select = L"/select,\"" + std::wstring(file) + L"\"";
             ShellExecuteW(s_window, L"open", L"explorer.exe", select.c_str(), nullptr, SW_SHOWNORMAL);
-            MessageBoxW(s_window, (L"Saves and achievements backed up to\n" + std::wstring(file)).c_str(), L"DWG3 Launcher",
+            MessageBoxW(s_window, (L"Saves and achievements backed up to\n" + std::wstring(file)).c_str(), L"Dynasty Warriors: Gundam 3 Launcher",
                         MB_ICONINFORMATION);
         }
         else
-            MessageBoxW(s_window, L"Couldn't make the backup.", L"DWG3 Launcher", MB_ICONWARNING);
+            MessageBoxW(s_window, L"Couldn't make the backup.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONWARNING);
     }
 
     // The folder holding the saves in `dir`: the parent of the first save folder
@@ -776,7 +770,7 @@ namespace
             fs::remove_all(temp, ec);
             if (!PowerShell(L"Expand-Archive -Force -Path '" + source.wstring() + L"' -DestinationPath '" + temp.wstring() + L"'"))
             {
-                MessageBoxW(s_window, L"Couldn't open that zip.", L"DWG3 Launcher", MB_ICONWARNING);
+                MessageBoxW(s_window, L"Couldn't open that zip.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONWARNING);
                 return;
             }
             from = temp;
@@ -787,7 +781,7 @@ namespace
             fs::remove_all(temp, ec);
             MessageBoxW(s_window,
                         L"No Dynasty Warriors: Gundam 3 saves found there (a 4E4D0834\\00000001 folder).",
-                        L"DWG3 Launcher", MB_ICONWARNING);
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONWARNING);
             return;
         }
         // Our own backup also has achievements.ini at its top.
@@ -799,7 +793,7 @@ namespace
                          L" are replaced. They're backed up first to game\\hdd\\save-backups. Close the game before "
                          L"importing.")
                             .c_str(),
-                        L"DWG3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
         {
             fs::remove_all(temp, ec);
             return;
@@ -807,7 +801,7 @@ namespace
         if (HaveSaves() && !BackupTo(s_hddDir / L"save-backups" / (L"before-import-" + Stamp() + L".zip")))
         {
             fs::remove_all(temp, ec);
-            MessageBoxW(s_window, L"Couldn't back up the current saves, so nothing was imported.", L"DWG3 Launcher",
+            MessageBoxW(s_window, L"Couldn't back up the current saves, so nothing was imported.", L"Dynasty Warriors: Gundam 3 Launcher",
                         MB_ICONWARNING);
             return;
         }
@@ -820,7 +814,7 @@ namespace
             fs::copy_file(achievements, s_hddDir / L"achievements.ini", fs::copy_options::overwrite_existing, ec);
         fs::remove_all(temp, ec);
         MessageBoxW(s_window, ok ? L"Saves imported." : L"Some files couldn't be copied (is the game running?).",
-                    L"DWG3 Launcher", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+                    L"Dynasty Warriors: Gundam 3 Launcher", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
     }
 
     // ---- Free up space: what only building needed (launcher/maintenance.h) ----
@@ -845,7 +839,7 @@ namespace
             }
         if (!total)
         {
-            MessageBoxW(s_window, L"Nothing to clean up.", L"DWG3 Launcher", MB_ICONINFORMATION);
+            MessageBoxW(s_window, L"Nothing to clean up.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONINFORMATION);
             return;
         }
         if (MessageBoxW(s_window,
@@ -853,27 +847,23 @@ namespace
                          L". The game keeps working, and your saves and settings stay. The next update downloads the "
                          L"tools again and rebuilds from scratch, so it takes as long as the first install.")
                             .c_str(),
-                        L"DWG3 Launcher - free up space", MB_YESNO | MB_ICONQUESTION) != IDYES)
+                        L"Dynasty Warriors: Gundam 3 Launcher - free up space", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         bool ok = true;
         for (auto& p : parts)
             ok &= dwg3::maintenance::Delete(p);
         MessageBoxW(s_window, ok ? (L"Freed " + dwg3::maintenance::Size(total) + L".").c_str()
                                  : L"Some files couldn't be deleted (is something using them?).",
-                    L"DWG3 Launcher", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
+                    L"Dynasty Warriors: Gundam 3 Launcher", ok ? MB_ICONINFORMATION : MB_ICONWARNING);
     }
 
     // A small menu under a button.
     int ButtonMenu(int buttonId, std::initializer_list<std::pair<int, const wchar_t*>> items)
     {
-        HMENU menu = CreatePopupMenu();
+        std::vector<dwg3::ui::MenuItem> list;
         for (auto& [id, text] : items)
-            AppendMenuW(menu, id ? MF_STRING : MF_SEPARATOR, id, text);
-        RECT r;
-        GetWindowRect(Item(buttonId), &r);
-        int pick = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, s_window, nullptr);
-        DestroyMenu(menu);
-        return pick;
+            list.push_back({ id, text ? text : L"", false });
+        return dwg3::ui::PickFrom(s_window, list, dwg3::ui::BelowValue(Item(buttonId)), TPM_LEFTALIGN);
     }
 
     void OpenSaves()
@@ -889,17 +879,17 @@ namespace
         std::error_code ec;
         if (!fs::exists(dir, ec))
         {
-            MessageBoxW(s_window, L"The shader cache is already empty.", L"DWG3 Launcher", MB_ICONINFORMATION);
+            MessageBoxW(s_window, L"The shader cache is already empty.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONINFORMATION);
             return;
         }
         if (MessageBoxW(s_window,
                         L"Delete the shader cache?\n\nIt is rebuilt as you play; effects stutter once more the "
                         L"first time they appear.",
-                        L"DWG3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         fs::remove_all(dir, ec);
         MessageBoxW(s_window, ec ? L"Some files could not be deleted (is the game running?)." : L"Shader cache cleared.",
-                    L"DWG3 Launcher", ec ? MB_ICONWARNING : MB_ICONINFORMATION);
+                    L"Dynasty Warriors: Gundam 3 Launcher", ec ? MB_ICONWARNING : MB_ICONINFORMATION);
     }
 
     // ---- Update check: the latest release on GitHub vs. this build ----
@@ -908,7 +898,7 @@ namespace
     std::string HttpsGet(const wchar_t* host, const wchar_t* path)
     {
         std::string body;
-        HINTERNET session = WinHttpOpen(L"DWG3-Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+        HINTERNET session = WinHttpOpen(L"Dynasty Warriors: Gundam 3-Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                                         WINHTTP_NO_PROXY_BYPASS, 0);
         if (!session)
             return body;
@@ -976,7 +966,7 @@ namespace
             MessageBoxW(s_window,
                         L"This copy can't update itself (it isn't a built source folder with DWG3Setup.exe). Download "
                         L"DWG3Setup.exe from the GitHub releases page and run it.",
-                        L"DWG3 Launcher", MB_ICONINFORMATION);
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONINFORMATION);
             ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/DWGundam3-Recomp/releases/latest", nullptr,
                           nullptr, SW_SHOWNORMAL);
             return;
@@ -985,7 +975,7 @@ namespace
                         L"Update to the latest version?\n\nThe launcher closes, Setup downloads the new code and "
                         L"rebuilds (a few minutes, longer if the tools have to be downloaded again), then the launcher "
                         L"opens again. Your saves and settings stay. Close the game first.",
-                        L"DWG3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_YESNO | MB_ICONQUESTION) != IDYES)
             return;
         SaveSettings();
         wchar_t tmp[MAX_PATH];
@@ -997,7 +987,7 @@ namespace
         PROCESS_INFORMATION pi{};
         if (ec || !CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, tmp, &si, &pi))
         {
-            MessageBoxW(s_window, L"Couldn't start Setup for the update.", L"DWG3 Launcher", MB_ICONWARNING);
+            MessageBoxW(s_window, L"Couldn't start Setup for the update.", L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONWARNING);
             return;
         }
         CloseHandle(pi.hThread);
@@ -1061,7 +1051,7 @@ namespace
                 fs::copy_file(s_dir / name, dir / name, fs::copy_options::overwrite_existing, ec);
         {
             std::wofstream info(dir / L"system.txt");
-            info << L"DWG3 Recomp " << std::wstring(DWG3_VERSION, DWG3_VERSION + std::strlen(DWG3_VERSION)) << L"\n";
+            info << L"Dynasty Warriors: Gundam 3 Recomp " << std::wstring(DWG3_VERSION, DWG3_VERSION + std::strlen(DWG3_VERSION)) << L"\n";
             const wchar_t* nt = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
             info << L"Windows: " << RegString(nt, L"ProductName") << L" " << RegString(nt, L"DisplayVersion")
                  << L" build " << RegString(nt, L"CurrentBuild") << L"\n";
@@ -1098,7 +1088,7 @@ namespace
         if (!ok || !fs::exists(zip, ec))
         {
             MessageBoxW(s_window, (L"Couldn't make the zip. The files are in:\n" + dir.wstring()).c_str(),
-                        L"DWG3 Launcher", MB_ICONWARNING);
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_ICONWARNING);
             ShellExecuteW(s_window, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
             return;
         }
@@ -1110,7 +1100,7 @@ namespace
                          L" (logs, settings and system info - nothing else).\n\nOpen the GitHub issue page to "
                          L"report the bug? Attach the zip and describe what happened.")
                             .c_str(),
-                        L"DWG3 Launcher", MB_YESNO | MB_ICONINFORMATION) == IDYES)
+                        L"Dynasty Warriors: Gundam 3 Launcher", MB_YESNO | MB_ICONINFORMATION) == IDYES)
             ShellExecuteW(s_window, L"open", L"https://github.com/zonehammer/DWGundam3-Recomp/issues/new", nullptr, nullptr,
                           SW_SHOWNORMAL);
     }
@@ -1191,7 +1181,7 @@ namespace
         std::ifstream in(s_hddDir / "achievements_list.txt");
         if (!in)
         {
-            MessageBoxW(s_window, L"No achievements list yet: start the game once and it is written.", L"DWG3 Launcher",
+            MessageBoxW(s_window, L"No achievements list yet: start the game once and it is written.", L"Dynasty Warriors: Gundam 3 Launcher",
                         MB_ICONINFORMATION);
             return;
         }
@@ -1403,15 +1393,61 @@ namespace
         auto clampIni = [&](const char* key, int def, int lo, int hi) {
             return std::min(std::max(ini.Get(key, def), lo), hi);
         };
-        // Display
-        Group(L"Display", 10, 8, 330, 170);
-        Label(L"Frame rate", 22, 30);
+        using dwg3::ui::Kind;
+        AddSection(L"General", L"Language, button prompts and saves.");
+        {
+            static const int kLanguageIds[] = { 0, 1, 3, 4, 5, 6 };
+            int lang = ini.Get("language", 0), pick = 0;
+            for (int i = 0; i < 6; i++)
+                if (kLanguageIds[i] == lang)
+                    pick = i;
+            Combo(kLanguage, L"Language", { L"Automatic (Windows)", L"English", L"Deutsch", L"Français", L"Español", L"Italiano" }, pick,
+                  L"Text and speech.");
+        }
+        Combo(kPrompts, L"Button prompts", { L"Automatic", L"Xbox", L"PlayStation", L"Keyboard / mouse" }, clampIni("button_prompts", 0, 0, 3),
+              L"Automatic: keyboard and mouse with no controller connected, PlayStation symbols with a PlayStation controller, Xbox otherwise.");
+        Check(kShowFps, L"FPS counter", ini.Get("show_fps", 0) != 0, L"Shows the frame rate while you play.");
+        Check(kSkipIntro, L"Skip intro movies", ini.Get("skip_intro", 1) != 0, L"Straight to the title screen at startup (no logo and legal movies).");
+        Check(kPopups, L"Achievement pop-ups", ini.Get("achievement_popups", 1) != 0, L"Shows a pop-up when you unlock an achievement.");
+        Check(kSaveBackups, L"Back up saves at start", ini.Get("save_backups", 1) != 0,
+              L"Each start copies the saves and achievements to game\\hdd\\save-backups; the last 10 are kept.");
+        Button(kSaves, L"Saves", L"Manage", L"Open the saves folder, back your saves up, or import them from a backup, Xenia or another PC.");
+        Button(kClearShaders, L"Clean up", L"Choose", L"Free up disk space, or clear the shader cache.");
+
+        AddSection(L"Display", L"Window, resolution, field of view and V-Sync.");
+        FillMonitors(AddRow(Kind::List, kMonitor, L"Monitor", L"The screen the game opens on."), ini.GetString("monitor", ""));
+        Check(kFullscreen, L"Fullscreen", ini.Get("fullscreen", 0) != 0, L"Fills the screen. F11 does the same in the game.");
+        Combo(kResolution, L"Resolution", { L"720p (original)", L"1440p", L"2160p (4K)" }, clampIni("resolution_scale", 1, 1, 3) - 1,
+              L"The game renders at this resolution.");
+        // As options.h (kGameCameraFov, kMinCameraFov, kMaxCameraFov).
+        Slider(kFov, L"Field of view", 50, 110, clampIni("field_of_view", 59, 50, 110), L"\u00B0",
+               L"Horizontal, in degrees at 16:9 (wider screens see more at the sides). 59 is the game's own.");
+        Check(kVsync, L"V-Sync", ini.Get("vsync", 0) != 0, L"No tearing. Turn off for G-Sync / FreeSync.");
+
+        AddSection(L"Graphics", L"Anti-aliasing, scaling and the look of the picture.");
+        Combo(kAntialiasing, L"Anti-aliasing", { L"Off", L"FXAA", L"FXAA (extreme)", L"SMAA (sharper)" }, clampIni("antialiasing", 0, 0, 3),
+              L"Smooths jagged edges. SMAA keeps the picture sharpest.");
+        Combo(kFilter, L"Scaling", { L"Bilinear", L"AMD CAS (sharpen)", L"AMD FSR (upscale)", L"NVIDIA NIS (upscale)" }, clampIni("filter", 0, 0, 3),
+              L"How the image is scaled to the window or screen.");
+        Slider(kSharpness, L"NIS sharpness", 0, 100, ini.Get("sharpness", 50), L"%", L"How much NVIDIA NIS sharpens the picture. Only used with that scaling.");
+        Slider(kBrightness, L"Brightness", -50, 50, clampIni("brightness", 0, -50, 50), L"", L"0 is the game's own.");
+        Slider(kContrast, L"Contrast", 50, 150, clampIni("contrast", 100, 50, 150), L"%", L"100% is the game's own.");
+        Slider(kGamma, L"Gamma", 50, 150, clampIni("gamma", 100, 50, 150), L"%", L"100% is the game's own.");
+        Slider(kSaturation, L"Colour", 0, 200, clampIni("saturation", 100, 0, 200), L"%", L"100% is the game's own. 0% is black and white.");
+        Combo(kScreenFilter, L"Screen filter", { L"Off", L"Film Grit (film grain)", L"Cold Front (drained, red kept)", L"Comic Ink", L"Arcade (CRT)",
+                                                 L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)),
+              L"A look laid over the final picture.");
+        Slider(kFilterStrength, L"Filter strength", 0, 100, clampIni("screen_filter_strength", 100, 0, 100), L"%", L"How strong the screen filter is.");
+        Check(kAniso, L"16x texture filtering", ini.Get("anisotropic_filtering", 1) != 0, L"Sharper floors and walls seen at an angle; costs very little.");
+
+        AddSection(L"Performance", L"Frame rate and shader loading.");
         int fps = ini.Get("fps", 30), fpsIndex = -1;
         for (size_t i = 0; i < s_fpsValues.size(); i++)
             if (s_fpsValues[i] == fps)
                 fpsIndex = int(i);
-        HWND fpsCombo = Combo(kFps, 140, 28, 186,
-                              { L"30 (original)", L"40 (handheld)", L"60", L"120", L"144", L"165", L"240", L"360", L"Match monitor" }, 0);
+        HWND fpsCombo = Combo(kFps, L"Frame rate",
+                              { L"30 (original)", L"40 (handheld)", L"60", L"120", L"144", L"165", L"240", L"360", L"Match monitor" }, 0,
+                              L"The game's own speed is 30 FPS; higher rates keep game time correct.");
         if (fpsIndex < 0)
         {
             // A custom rate from dwg3.ini: keep it as its own choice.
@@ -1421,128 +1457,91 @@ namespace
             fpsIndex = int(s_fpsValues.size()) - 1;
         }
         SendMessageW(fpsCombo, CB_SETCURSEL, WPARAM(fpsIndex), 0);
-        Label(L"Resolution", 22, 60);
-        Combo(kResolution, 140, 58, 186, { L"720p (original)", L"1440p", L"2160p (4K)" },
-              clampIni("resolution_scale", 1, 1, 3) - 1);
-        Check(kFullscreen, L"Fullscreen", 22, 90, ini.Get("fullscreen", 0) != 0, 140);
-        Check(kShowFps, L"Show FPS counter", 170, 90, ini.Get("show_fps", 0) != 0, 160);
-        Check(kVideoMode, L"Videos at 30 FPS", 22, 114, ini.Get("video_mode", 1) != 0, 140);
-        Check(kSkipIntro, L"Skip intro movies", 170, 114, ini.Get("skip_intro", 1) != 0, 160);
-        {
-            static const int kLanguageIds[] = { 0, 1, 3, 4, 5, 6 };
-            int lang = ini.Get("language", 0), pick = 0;
-            for (int i = 0; i < 6; i++)
-                if (kLanguageIds[i] == lang)
-                    pick = i;
-            Label(L"Language", 22, 144);
-            Combo(kLanguage, 140, 142, 186,
-                  { L"Automatic (Windows)", L"English", L"Deutsch", L"Français", L"Español", L"Italiano" }, pick);
-        }
+        Check(kVideoMode, L"Videos at 30 FPS", ini.Get("video_mode", 1) != 0, L"Avoids flicker in the game's videos.");
+        Check(kShaderCache, L"Shader cache", ini.Get("shader_cache", 1) != 0, L"Keeps shaders between runs: less stutter after the first time.");
+        Check(kAsyncShaders, L"Don't wait for shaders", ini.Get("async_shaders", 1) != 0,
+              L"Less stutter the first time something is drawn; an object may appear a moment late instead.");
+        Check(kShaderPreload, L"Build shaders first", ini.Get("shader_preload", 0) != 0, L"Builds all cached shaders before the game starts. Slower to start, smoother to play.");
 
-        // Graphics
-        Group(L"Graphics", 350, 8, 330, 170);
-        Label(L"Scaling", 362, 30, 90);
-        Combo(kFilter, 460, 28, 206, { L"Bilinear", L"AMD CAS (sharpen)", L"AMD FSR (upscale)", L"NVIDIA NIS (upscale)" },
-              clampIni("filter", 0, 0, 3));
-        Label(L"NIS sharpness", 362, 60, 90);
-        Slider(kSharpness, kSharpnessValue, 456, 58, 160, 0, 100, ini.Get("sharpness", 50), L"%");
-        Label(L"Anti-aliasing", 362, 88, 90);
-        Combo(kAntialiasing, 460, 86, 206, { L"Off", L"FXAA", L"FXAA (extreme)", L"SMAA (sharper)" },
-              clampIni("antialiasing", 0, 0, 3));
-        Check(kAniso, L"16x texture filtering", 362, 116, ini.Get("anisotropic_filtering", 1) != 0, 150);
-        Check(kVsync, L"V-Sync (off for G-Sync)", 517, 116, ini.Get("vsync", 0) != 0, 155);
-        Label(L"Monitor", 362, 144, 56);
-        FillMonitors(Make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, 420, 142, 138, 200, kMonitor),
-                     ini.GetString("monitor", ""));
-        Make(L"BUTTON", L"Handheld preset", BS_PUSHBUTTON | WS_TABSTOP, 564, 141, 104, 26, kHandheld);
+        AddSection(L"Controls", L"Controller, mouse and keyboard.");
+        Check(kVibration, L"Vibration", ini.Get("vibration", 1) != 0, L"Controller rumble.");
+        Check(kMouseAim, L"Mouse aim", ini.Get("mouse_aim", 1) != 0, L"Play with WASD and the mouse: the mouse turns the camera and aims.");
+        Slider(kSensitivity, L"Mouse sensitivity", 1, 200, ini.Get("mouse_sensitivity", 50), L"", L"How far the camera turns when the mouse moves.");
+        Check(kInvertY, L"Invert mouse Y", ini.Get("mouse_invert_y", 0) != 0, L"Moving the mouse up looks down.");
+#if GAME_LP2
+        Check(kMouseNative, L"Native mouse look", ini.Get("mouse_native", 1) != 0,
+              L"The mouse turns the camera directly by an angle. Off: the mouse acts as the right stick.");
+#endif
+        Button(kKeyboard, L"Key bindings", L"Change", L"Which key or mouse button does what.");
+        Button(kPadTest, L"Controller test", L"Open", L"Shows what the game sees from your controllers.");
 
-        // Controls
-        Group(L"Controls", 10, 186, 330, 168);
-        Check(kMouseAim, L"Mouse aim (WASD + mouse)", 22, 204, ini.Get("mouse_aim", 1) != 0, 200);
-        Check(kInvertY, L"Invert Y", 230, 204, ini.Get("mouse_invert_y", 0) != 0, 100);
-        Label(L"Mouse sensitivity", 22, 234);
-        Slider(kSensitivity, kSensitivityValue, 136, 232, 150, 1, 200, ini.Get("mouse_sensitivity", 50), L"");
-        Check(kVibration, L"Vibration", 22, 264, ini.Get("vibration", 1) != 0, 90);
-        Check(kWidescreen, L"Ultrawide", 116, 264, ini.Get("widescreen", 0) != 0, 92);
-        Make(L"BUTTON", L"Key / mouse...", BS_PUSHBUTTON | WS_TABSTOP, 216, 260, 110, 26, kKeyboard);
-        Label(L"Field of view", 22, 294);
-        Slider(kFov, kFovValue, 136, 292, 150, 50, 110, clampIni("field_of_view", 59, 50, 110), L"\u00B0");
-        Label(L"Button prompts", 22, 324);
-        Combo(kPrompts, 136, 322, 190, { L"Automatic (your device)", L"Xbox", L"PlayStation", L"Keyboard / mouse" },
-              clampIni("button_prompts", 0, 0, 3));
+#if GAME_LP2
+        // Cheats (lp2_cheats.cpp, as the F1 menu's Cheats page).
+        AddSection(L"Cheats", L"God mode, ammo, thermal energy and the Battle Gauge.");
+        Check(kCheatGod, L"God mode", ini.Get("god_mode", 0) != 0, L"You and the VS you ride take no damage. Falling out of the level still kills.");
+        Check(kCheatAmmo, L"Infinite ammo", ini.Get("infinite_ammo", 0) != 0, L"Your weapons never run down or reload, and grenades never run out.");
+        Check(kCheatEnergy, L"Infinite thermal energy", ini.Get("infinite_energy", 0) != 0,
+              L"Your thermal energy fills up the first time you use some, and stays full.");
+        Check(kCheatGauge, L"Infinite Battle Gauge", ini.Get("infinite_gauge", 0) != 0, L"Dying costs no Battle Gauge, so you can always come back.");
 
-        // Other
-        Group(L"Other", 350, 186, 330, 168);
-        Check(kShaderCache, L"Shader cache (less stutter after the first time)", 362, 204, ini.Get("shader_cache", 1) != 0, 310);
-        Check(kAsyncShaders, L"Don't wait for new shaders (objects may pop in)", 362, 224, ini.Get("async_shaders", 1) != 0, 310);
-        Check(kShaderPreload, L"Build all cached shaders before starting (slower start)", 362, 244, ini.Get("shader_preload", 0) != 0, 310);
-        Check(kPopups, L"Achievement pop-ups", 362, 264, ini.Get("achievement_popups", 1) != 0, 150);
-        Check(kSaveBackups, L"Back up saves at start", 517, 264, ini.Get("save_backups", 1) != 0, 155);
-        Make(L"BUTTON", L"Saves ▾", BS_PUSHBUTTON | WS_TABSTOP, 362, 288, 145, 26, kSaves);
-        Make(L"BUTTON", L"Clean up ▾", BS_PUSHBUTTON | WS_TABSTOP, 517, 288, 150, 26, kClearShaders);
-        Check(kMouseNative, L"Native mouse look", 362, 324, ini.Get("mouse_native", 1) != 0, 150);
-        Check(kWidescreenHud, L"Ultrawide: HUD in middle", 517, 324, ini.Get("widescreen_hud", 1) != 0, 160);
+#endif
+        AddSection(L"Help", L"Updates, bug reports and your achievements.");
+        Button(kCheckUpdates, L"Updates", L"Check", L"Looks for a new release on GitHub.");
+        Button(kReportBug, L"Report a bug", L"Open", L"Gathers the logs and opens the bug report page.");
+        Button(kAchievements, L"Achievements", L"Show", L"What you have unlocked so far.");
 
-        // Picture (applied with the game's gamma ramp; 0 / 100% = as the game has it)
-        Group(L"Picture", 10, 362, 670, 64);
-        Label(L"Brightness", 22, 380, 72);
-        Slider(kBrightness, kBrightnessValue, 96, 378, 190, -50, 50, clampIni("brightness", 0, -50, 50), L"");
-        Label(L"Contrast", 22, 404, 72);
-        Slider(kContrast, kContrastValue, 96, 402, 190, 50, 150, clampIni("contrast", 100, 50, 150), L"%");
-        Label(L"Gamma", 362, 380, 56);
-        Slider(kGamma, kGammaValue, 420, 378, 200, 50, 150, clampIni("gamma", 100, 50, 150), L"%");
-        Label(L"Colour", 362, 404, 56);
-        Slider(kSaturation, kSaturationValue, 420, 402, 200, 0, 200, clampIni("saturation", 100, 0, 200), L"%");
-
-        // Character (Jet's look, as the F1 menu's Character tab)
-        Group(L"Character", 10, 434, 670, 56);
-        Label(L"Suit", 22, 454, 40);
-        Combo(kSuit, 62, 452, 134, { L"Original", L"Red", L"Blue", L"Black", L"White", L"Green", L"Purple", L"Pink", L"Fire" },
-              clampIni("suit_colour", 0, 0, 8));
-        Label(L"Plates", 214, 454, 48);
-        Combo(kPlates, 264, 452, 116, { L"Original", L"Darker", L"Lighter" }, clampIni("plate_shade", 0, 0, 2));
-        Label(L"Skin", 398, 454, 40);
-        Combo(kSkin, 438, 452, 228, { L"Original", L"Pale", L"Tan", L"Brown", L"Dark", L"Alien green", L"Alien blue",
-                                     L"Alien grey", L"Alien purple", L"Alien red", L"Gold", L"Inferno" },
-              clampIni("skin_colour", 0, 0, 11));
-
-        // Cheats (the game's own; the same tick boxes as F1 > Cheats)
-        Group(L"Cheats", 10, 498, 670, 46);
-        Check(kGodMode, L"Invulnerable", 22, 518, ini.Get("god_mode", 0) != 0, 150);
-        Check(kInfiniteAmmo, L"Infinite ammo", 182, 518, ini.Get("infinite_ammo", 0) != 0, 150);
-        Check(kExtraDamage, L"Extra damage", 342, 518, ini.Get("extra_damage", 0) != 0, 150);
-        Check(kSpecialSkin, L"Special skin", 522, 518, ini.Get("special_skin", 0) != 0, 150);
-
-        // Help
-        Group(L"Help", 10, 552, 670, 76);
-        Make(L"BUTTON", L"Check for updates", BS_PUSHBUTTON | WS_TABSTOP, 22, 572, 150, 26, kCheckUpdates);
-        Make(L"BUTTON", L"Report a bug...", BS_PUSHBUTTON | WS_TABSTOP, 186, 572, 150, 26, kReportBug);
-        Make(L"BUTTON", L"Controller test...", BS_PUSHBUTTON | WS_TABSTOP, 350, 572, 150, 26, kPadTest);
-        Make(L"BUTTON", L"Achievements...", BS_PUSHBUTTON | WS_TABSTOP, 514, 572, 150, 26, kAchievements);
-        dwg3::theme::SetDim(Make(L"STATIC", L"", SS_LEFT, 22, 604, 640, 18, kUpdateText));
-
-        dwg3::theme::SetDim(Make(L"STATIC", L"", SS_LEFT | SS_PATHELLIPSIS, 12, 642, 540, 18, kStatus));
-        dwg3::theme::SetPrimary(Make(L"BUTTON", L"PLAY", BS_DEFPUSHBUTTON | WS_TABSTOP, 570, 634, 110, 36, kPlay));
+        dwg3::ui::Make(s_window, Kind::Help, kHelp, L"", 40, dwg3::ui::kHintY + 6, 1840, dwg3::ui::kFootY - dwg3::ui::kHintY - 12);
+        dwg3::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 48, 984, 300, 60,
+                      L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
+        dwg3::ui::Make(s_window, Kind::Note, kUpdateText, L"", 384, 976, 1130, 36);
+        dwg3::ui::Make(s_window, Kind::Note, kStatus, L"", 384, 1016, 1130, 36);
+        dwg3::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1548, 966, 324, 96, L"Saves your settings and starts Dynasty Warriors: Gundam 3.");
+        for (int i = int(s_sections.size()); i-- > 0;)   // the sections come first for Tab and the arrow keys
+            SetWindowPos(Item(kTabFirst + i), HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowSection(0);
         UpdateStatus();
+    }
+
+    // The controller (pad.h): what this window does with the buttons.
+    void StartPad()
+    {
+        launcher_pad::Host pad;
+        pad.window = s_window;
+        pad.testText = kPadText;
+        pad.tabEnter = VK_RIGHT;
+        pad.lit = [] { return dwg3::ui::s_lit; };
+        pad.tab = [] { return Item(kTabFirst + s_section); };
+        pad.section = [](int by) {
+            const int count = int(s_sections.size());
+            ShowSection((s_section + by + count) % count);
+            SetFocus(Item(kTabFirst + s_section));
+        };
+        pad.play = [] {
+            if (IsWindowEnabled(Item(kPlay)))
+                PostMessageW(s_window, WM_COMMAND, kPlay, 0);
+        };
+        pad.menuAt = [] {
+            HWND row = GetFocus();
+            const bool ours = row && GetParent(row) == s_window;
+            dwg3::ui::RowData* d = ours ? dwg3::ui::Data(row) : nullptr;
+            return d && d->kind == dwg3::ui::Kind::List ? d->value : 0;
+        };
+        pad.changed = [](bool connected, bool playstation) {
+            s_padGuide = launcher_pad::Guide(connected, playstation);
+            UpdateStatus();
+        };
+        launcher_pad::Start(std::move(pad));
     }
 
     LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     {
         switch (msg)
         {
-        case WM_HSCROLL:
-            if (HWND(lp) == Item(kSharpness)) UpdateValueLabel(kSharpness, kSharpnessValue, L"%");
-            else if (HWND(lp) == Item(kSensitivity)) UpdateValueLabel(kSensitivity, kSensitivityValue, L"");
-            else if (HWND(lp) == Item(kBrightness)) UpdateValueLabel(kBrightness, kBrightnessValue, L"");
-            else if (HWND(lp) == Item(kContrast)) UpdateValueLabel(kContrast, kContrastValue, L"%");
-            else if (HWND(lp) == Item(kGamma)) UpdateValueLabel(kGamma, kGammaValue, L"%");
-            else if (HWND(lp) == Item(kSaturation)) UpdateValueLabel(kSaturation, kSaturationValue, L"%");
-            else if (HWND(lp) == Item(kFov)) UpdateValueLabel(kFov, kFovValue, L"\u00B0");
-            return 0;
         case WM_COMMAND:
             switch (LOWORD(wp))
             {
             case kPlay: Play(); return 0;
+            case kTabFirst ... kTabFirst + 15: ShowSection(LOWORD(wp) - kTabFirst); return 0;
             case kHandheld:
                 // Handheld PCs (Ryzen Z1 Extreme class): 720p + FSR, FXAA, 40 FPS, shaders built first.
                 SendMessageW(Item(kResolution), CB_SETCURSEL, 0, 0);
@@ -1590,32 +1589,31 @@ namespace
             case IDCANCEL: DestroyWindow(hwnd); return 0;
             }
             break;
-        case WM_CTLCOLORSTATIC:
-        case WM_CTLCOLORBTN:
-        case WM_CTLCOLORLISTBOX:
-        case WM_CTLCOLOREDIT:
-        {
-            LRESULT r = 0;
-            dwg3::theme::CtlColor(msg, wp, lp, r);
-            return r;
-        }
-        case WM_NOTIFY:
-        {
-            LRESULT r = 0;
-            if (dwg3::theme::Notify(lp, r))
-                return r;
+        case WM_MEASUREITEM:
+        case WM_DRAWITEM:
+            if (dwg3::ui::MenuMessage(msg, lp))
+                return TRUE;
             break;
-        }
+        case WM_ERASEBKGND: return 1;
         case WM_PAINT:
-            PaintBanner(hwnd);
+        {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd, &ps);
+            if (dwg3::ui::s_wall)
+                BitBlt(dc, 0, 0, dwg3::ui::s_wall->w, dwg3::ui::s_wall->h, dwg3::ui::s_wall->dc, 0, 0, SRCCOPY);
+            EndPaint(hwnd, &ps);
             return 0;
+        }
         case kUpdateResult:
         {
             std::unique_ptr<std::wstring> text(reinterpret_cast<std::wstring*>(lp));
             SetWindowTextW(Item(kUpdateText), text->c_str());
             EnableWindow(Item(kCheckUpdates), TRUE);
             if (s_updateAvailable)
-                SetWindowTextW(Item(kCheckUpdates), L"Update now");
+                {
+                dwg3::ui::Data(Item(kCheckUpdates))->button = L"Update now";
+                InvalidateRect(Item(kCheckUpdates), nullptr, FALSE);
+            }
             return 0;
         }
         case WM_CLOSE:
@@ -1658,12 +1656,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     }
     s_ini.Load(s_iniPath);
 
-    HDC screen = GetDC(nullptr);
-    s_scale = GetDeviceCaps(screen, LOGPIXELSY) / 96.0;
-    ReleaseDC(nullptr, screen);
-    NONCLIENTMETRICSW ncm{ sizeof(ncm) };
-    SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0);
-    s_font = CreateFontIndirectW(&ncm.lfMessageFont);
+    // The smaller windows need up to 640 x 490 at 100%.
+    const dwg3::theme::Screen screen = dwg3::theme::FitScreen(640, 490);
+    s_scale = screen.fit;
+    s_font = screen.font;
 
     WNDCLASSEXW wc{ sizeof(wc) };
     wc.lpfnWndProc = WndProc;
@@ -1683,24 +1679,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     RegisterClassExW(&tc);
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    LoadBanner();
-    {
-        // Leave the banner out on screens too short for the whole window
-        // (1366x768, or 1080p laptops at 125% and up).
-        RECT work{};
-        SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-        if (s_banner && S(kWindowHeight + kBannerHeight + 40) > work.bottom - work.top)
-        {
-            DeleteObject(s_banner);
-            s_banner = nullptr;
-            s_bannerHeight = 0;
-        }
-    }
-    RECT rc{ 0, 0, S(690), S(kWindowHeight + s_bannerHeight) };
+    dwg3::ui::Register(instance);
+    // 1080 x 608 at 100%; smaller on screens too short for it.
+    dwg3::ui::s_k = float(std::min({ 0.5625 * screen.scale, screen.h / 1080.0, screen.w / 1920.0 }));
+    PaintBackground();
+    RECT rc{ 0, 0, dwg3::ui::K(1920), dwg3::ui::K(1080) };
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&rc, style, FALSE);
     int w = rc.right - rc.left, h = rc.bottom - rc.top;
-    std::wstring title = L"Dynasty Warriors Gundam 3 Recompiled " + std::wstring(DWG3_VERSION, DWG3_VERSION + std::strlen(DWG3_VERSION));
+    std::wstring title = L"Dynasty Warriors: Gundam 3 Recompiled " + std::wstring(DWG3_VERSION, DWG3_VERSION + std::strlen(DWG3_VERSION));
     s_window = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style,
                                (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2, w, h,
                                nullptr, nullptr, instance, nullptr);
@@ -1719,6 +1706,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
         for (int i = 1; argv && i + 1 < argc; i++)
             if (!wcscmp(argv[i], L"--snapshot"))
             {
+                if (i + 2 < argc)   // --snapshot <file.png> <section>
+                    ShowSection(_wtoi(argv[i + 2]));
+                if (i + 3 < argc && size_t(_wtoi(argv[i + 3])) < s_sections[size_t(s_section)].rows.size())   // ... <chosen row>
+                    dwg3::ui::Light(s_sections[size_t(s_section)].rows[size_t(_wtoi(argv[i + 3]))]);
                 UpdateWindow(s_window);
                 MSG pending;
                 for (int n = 0; n < 50 && PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE); n++)
@@ -1733,6 +1724,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
         LocalFree(argv);
     }
 
+    StartPad();
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0))
     {
@@ -1742,5 +1734,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
             DispatchMessageW(&msg);
         }
     }
+    launcher_pad::Stop();
     return 0;
 }

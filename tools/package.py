@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Makes a ready-to-run DWG3 Recomp folder (no Python, CMake or compiler needed to play).
+"""Makes a ready-to-run Dynasty Warriors: Gundam 3 Recomp folder (no Python, CMake or compiler needed to play).
 
-    python tools/package.py                       # dist/DWG3-Recomp-<version>, without game files
+    python tools/package.py                       # dist/dwg3-recomp-<version>, without game files
     python tools/package.py --with-game           # also copies game/extracted (about 4.3 GB)
     python tools/package.py --with-saves --zip    # also copies saves/achievements/shader cache, and zips it
 
 Layout of the folder:
-    DWG3-Recomp-<version>/
-      DWG3 Launcher.exe         settings window with a Play button (start here)
+    dwg3-recomp-<version>/
+      Dynasty Warriors Gundam 3 Launcher.exe         settings window with a Play button (start here)
       DWG3Recomp.exe            the game (starts straight away, skipping the launcher)
       README.txt               how to run it, controls, settings
       THIRD-PARTY-NOTICES.txt  licences of the libraries inside the exe
@@ -57,7 +57,7 @@ all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS
 WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 """
 
-README = """Dynasty Warriors Gundam 3 Recompiled
+README = """Dynasty Warriors: Gundam 3 Recompiled
 ==============
 
 Dynasty Warriors: Gundam 3 (Xbox 360) recompiled to run natively on Windows 10/11 (64-bit).
@@ -68,7 +68,7 @@ Put your extracted Dynasty Warriors: Gundam 3 disc in game\\extracted, so that t
     game\\extracted\\default.xex
 (tools\\prepare_game.py in the source tree extracts it from your disc image.)
 
-Then double-click "DWG3 Launcher.exe": choose your settings and press Play.
+Then double-click "Dynasty Warriors Gundam 3 Launcher.exe": choose your settings and press Play.
 (DWG3Recomp.exe starts the game directly with the last settings.)
 
 Requirements: a DirectX 12 graphics card (Vulkan 1.1 is the fallback) and an
@@ -80,11 +80,12 @@ Controllers: Xbox, PlayStation 4/5 (USB or Bluetooth), Switch Pro and others.
 PlayStation buttons map by position: Cross = A, Circle = B, Square = X,
 Triangle = Y, Options = Start, Share/Create or touchpad click = Back.
 
-Keyboard and mouse: WASD move, the mouse turns the camera and aims, left click RT,
-right click LT, Space A, Esc B, X / Y, Q / E bumpers, Z / C triggers, Left Shift / V
-stick clicks, Enter Start, Backspace Back, arrow keys D-pad. The cursor is hidden
-while you play; F1 or Alt+Tab frees it. With no controller connected, the game's
-button prompts show your keys and mouse buttons (Button prompts in the launcher or F1).
+Keyboard and mouse: WASD move, the mouse turns the camera and aims, left click shoot,
+right click grenade (left weapon in a VS), middle click zoom, Space jump, Left Shift
+melee / dash (Esc too, for back), F anchor, E swap / pick up weapon, R reload, Left Ctrl
+crouch, G grenade, Z / C quick turn, Enter or H harmonizer, Tab PDA, N night vision.
+The cursor is hidden while you play; F1 or Alt+Tab frees it. With no controller
+connected, the game's button prompts show your keys and mouse buttons (Button prompts in the launcher or F1).
 
 Quit to desktop: in the pause menu, hold Back (Backspace) for 1.5 seconds, or use
 the Quit to desktop button in the F1 overlay.
@@ -106,7 +107,7 @@ F10  start / stop the profiler (profile.txt, for bug reports)
 
 There's no console window; to watch the log while playing, start it with
 DWG3Recomp.exe --console. Settings are saved in dwg3.ini next to DWG3Recomp.exe. Some (resolution,
-language, button prompts) apply at the next start. The first start picks settings to
+language) apply at the next start. The first start picks settings to
 suit your graphics card.
 
 Saves, achievements, shader cache
@@ -152,7 +153,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     with open(os.path.join(REPO, "VERSION")) as v:
         version = v.read().strip()
-    ap.add_argument("--out", default=os.path.join(REPO, "dist", "DWG3-Recomp-" + version), help="output folder")
+    ap.add_argument("--out", default=os.path.join(REPO, "dist", "dwg3-recomp-" + version), help="output folder")
     ap.add_argument("--with-game", action="store_true", help="copy game/extracted into the package (about 4.3 GB)")
     ap.add_argument("--with-saves", action="store_true",
                     help="copy game/hdd (saves, achievements, shader cache) into the package")
@@ -171,9 +172,13 @@ def main():
     shutil.copy2(exe, os.path.join(out, os.path.basename(exe)))
     launcher = os.path.join(os.path.dirname(exe), "DWG3Launcher.exe")
     if os.path.exists(launcher):
-        shutil.copy2(launcher, os.path.join(out, "DWG3 Launcher.exe"))
+        shutil.copy2(launcher, os.path.join(out, "Dynasty Warriors Gundam 3 Launcher.exe"))
     else:
         print("   (no DWG3Launcher.exe in the build - the package has the game only)")
+    # HD button icons (the project's own drawings, assets/hd_textures).
+    hd = os.path.join(REPO, "assets", "hd_textures")
+    if os.path.isdir(hd):
+        copy_tree(hd, os.path.join(out, "hd_textures"))
 
     with open(os.path.join(out, "README.txt"), "w", newline="\r\n") as f:
         f.write(README)
@@ -190,7 +195,7 @@ def main():
         f.write("=" * 78 + "\n" + NIS_NOTICE)
         f.write("=" * 78 + "\n" + SMAA_NOTICE)
         f.write("\nFFmpeg is used under the LGPL 2.1; its source is in the Xenia submodule\n"
-                "(thirdparty/xenia/third_party/FFmpeg) of the DWG3 Recomp source tree.\n")
+                "(thirdparty/xenia/third_party/FFmpeg) of the Dynasty Warriors: Gundam 3 Recomp source tree.\n")
 
     game_src = os.path.join(REPO, "game", "extracted")
     if args.with_game:
@@ -224,9 +229,9 @@ def main():
     print("\n== Done: " + out)
     if not has_game:
         print("   Put your extracted disc in game\\extracted (default.xex and the folders next to it),")
-        print("   or run again with --with-game. Then double-click \"DWG3 Launcher.exe\".")
+        print("   or run again with --with-game. Then double-click \"Dynasty Warriors Gundam 3 Launcher.exe\".")
     else:
-        print("   Double-click \"DWG3 Launcher.exe\" to play.")
+        print("   Double-click \"Dynasty Warriors Gundam 3 Launcher.exe\" to play.")
 
 
 if __name__ == "__main__":

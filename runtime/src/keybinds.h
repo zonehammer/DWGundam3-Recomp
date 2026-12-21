@@ -2,6 +2,7 @@
 // the actions that can be bound (dwg3.ini key_<action> = KEY[, KEY]) and the key
 // names. Plain data, no <windows.h> (the values are Windows virtual-key codes).
 #pragma once
+#include "game.h"
 #include <cctype>
 #include <cstdint>
 #include <cstring>
@@ -23,31 +24,59 @@ namespace dwg3::keybinds
         { "move_down", "Move back", "S" },
         { "move_left", "Move left", "A" },
         { "move_right", "Move right", "D" },
-        { "a", "A (jump)", "SPACE" },
-        { "b", "B", "ESC" },
-        { "x", "X", "X" },
-        { "y", "Y", "Y" },
-        { "lb", "LB", "Q" },
-        { "rb", "RB", "E" },
-        { "lt", "LT", "Z" },
-        { "rt", "RT", "C" },
-        { "lthumb", "Left stick click", "LSHIFT" },
-        { "rthumb", "Right stick click", "V" },
-        { "start", "Start", "ENTER" },
-        { "back", "Back", "BACKSPACE" },
-        { "dpad_up", "D-pad up", "UP" },
+        // What each does is the game's own control type A:1.
+#if GAME_LP2
+        { "a", "A: jump", "SPACE" },
+        { "b", "B: melee, dash", "LSHIFT, ESC" },
+        { "x", "X: anchor", "F" },
+        { "y", "Y: swap weapon", "E" },
+        { "lb", "LB: turn left", "Z" },
+        { "rb", "RB: turn right", "C" },
+        { "lt", "LT: grenade", "G" },
+        { "rt", "RT: shoot", "RCTRL" },
+        { "lthumb", "L3: crouch", "LCTRL" },
+        { "rthumb", "R3: reload", "R" },
+        { "start", "Start: harmonizer", "ENTER, H" },
+        { "back", "Back: PDA", "TAB, BACKSPACE" },
+        { "dpad_up", "D-pad up: zoom", "UP, V" },
         { "dpad_down", "D-pad down", "DOWN" },
-        { "dpad_left", "D-pad left", "LEFT" },
+        { "dpad_left", "Left: night vision", "LEFT, N" },
         { "dpad_right", "D-pad right", "RIGHT" },
+#else
+        // Plain button names until this game's actions are confirmed in play.
+        { "a", "A", "SPACE" },
+        { "b", "B", "LSHIFT, ESC" },
+        { "x", "X", "F" },
+        { "y", "Y", "E" },
+        { "lb", "LB", "Z" },
+        { "rb", "RB", "C" },
+        { "lt", "LT", "G" },
+        { "rt", "RT", "RCTRL" },
+        { "lthumb", "L3", "LCTRL" },
+        { "rthumb", "R3", "R" },
+        { "start", "Start: pause", "ENTER, H" },
+        { "back", "Back", "TAB, BACKSPACE" },
+        { "dpad_up", "D-pad up", "UP, V" },
+        { "dpad_down", "D-pad down", "DOWN" },
+        { "dpad_left", "D-pad left", "LEFT, N" },
+        { "dpad_right", "D-pad right", "RIGHT" },
+#endif
     };
     inline constexpr int kActionCount = int(sizeof(kActions) / sizeof(kActions[0]));
+    // The defaults before the settings file had "controls = 2" (the list they came
+    // from was another game's): a binding still on one moves to the new default.
+    inline constexpr int kControlsVersion = 2;
+    inline constexpr const char* kOldKeys[kActionCount] = {
+        "W", "S", "A", "D", "SPACE", "ESC", "X", "Y", "Q", "E", "Z", "C", "LSHIFT", "V", "ENTER", "BACKSPACE",
+        "UP", "DOWN", "LEFT", "RIGHT" };
+    inline constexpr const char* kOldMouse[5] = { "RT", "LT", "RTHUMB", "LB", "RB" };
 
     // Mouse buttons (dwg3.ini mouse_left ... mouse_forward = a controller button).
     struct MouseButton { const char* id; const char* label; const char* fallback; };
     inline constexpr MouseButton kMouseButtons[5] = {
         { "mouse_left", "Left button", "RT" },       { "mouse_right", "Right button", "LT" },
-        { "mouse_middle", "Middle button", "RTHUMB" }, { "mouse_back", "Back side button", "LB" },
-        { "mouse_forward", "Forward side button", "RB" },
+        { "mouse_middle", "Middle button", "UP" },     { "mouse_back", "Back side button", "X" },
+        { "mouse_forward", "Forward side button", "Y" },
     };
     // What a mouse button can press, with how it's shown.
     struct PadChoice { const char* name; const char* label; };

@@ -59,7 +59,7 @@ def script_seconds(script):
             continue
         if part[0] == "WAIT" and len(part) == 2:
             total += float(part[1])
-        elif part[0] in ("HOLD", "MOVE", "LOOK") and len(part) == 3:
+        elif part[0] in ("HOLD", "MOVE", "LOOK", "TAP") and len(part) == 3:
             total += float(part[2])
         else:
             total += 2.0

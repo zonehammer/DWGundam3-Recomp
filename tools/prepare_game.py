@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract your Dynasty Warriors: Gundam 3 disc image into game/extracted/ and sanity-check it.
 
-Usage:  python tools/prepare_game.py "path/to/Dynasty Warriors Gundam 3.iso"
+Usage:  python tools/prepare_game.py "path/to/DWGundam3.iso"
         python tools/prepare_game.py "path/to/an already extracted disc folder"
 
 A folder is copied (it must contain default.xex, at the top or one or two levels

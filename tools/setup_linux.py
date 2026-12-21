@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Set up and build Dynasty Warriors Gundam 3 Recompiled on Linux (Steam Deck, Bazzite, other distros).
+"""Set up and build Dynasty Warriors: Gundam 3 Recompiled on Linux (Steam Deck, Bazzite, other distros).
 
-    python3 setup_linux.py --iso ~/Games/DWGundam3.iso            # first time
+    python3 setup_linux.py --iso ~/Games/Dynasty Warriors: Gundam 3.iso            # first time
     python3 setup_linux.py                                   # later: update and rebuild
 
 The game is built as a Windows program and runs with Proton (or Wine). Nothing
 is installed system-wide and no root is needed: the tools that aren't already
 there (CMake, Ninja, llvm-mingw for the Windows build, a C++ compiler for the
 recompiler) are downloaded into <folder>/tools, the source goes into
-<folder>/DWGundam3-Recomp, and tools/build.py builds it from your disc.
+<folder>/dwg3-recomp, and tools/build.py builds it from your disc.
 Needs git and python3 (both come with SteamOS and Bazzite).
 
-Afterwards add <folder>/DWGundam3-Recomp/build/windows/runtime/DWG3Launcher.exe to
+Afterwards add <folder>/dwg3-recomp/build/windows/runtime/DWG3Launcher.exe to
 Steam (Games > Add a Non-Steam Game) and force Proton in its Compatibility
 settings. In Desktop Mode on the Deck: run this from Konsole.
 """
@@ -38,7 +38,7 @@ def say(msg):
 
 
 def fetch(url, what=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "DWG3-Setup", "Accept": "application/octet-stream, */*"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Dynasty Warriors: Gundam 3-Setup", "Accept": "application/octet-stream, */*"})
     with urllib.request.urlopen(req, timeout=60) as r:
         total = int(r.headers.get("Content-Length") or 0)
         data = io.BytesIO()
@@ -134,20 +134,20 @@ def run(cmd, **kw):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--iso", help="your Dynasty Warriors: Gundam 3 disc image (only needed the first time)")
-    ap.add_argument("--dir", default=os.path.expanduser("~/DWG3-Recomp"), help="install folder (default ~/DWG3-Recomp)")
+    ap.add_argument("--dir", default=os.path.expanduser("~/dwg3-recomp"), help="install folder (default ~/dwg3-recomp)")
     ap.add_argument("--branch", help="build this branch / tag instead of the latest release")
     args = ap.parse_args()
     if platform.machine() not in ("x86_64", "AMD64"):
-        sys.exit("Dynasty Warriors Gundam 3 Recompiled needs an x86-64 PC.")
+        sys.exit("Dynasty Warriors: Gundam 3 Recompiled needs an x86-64 PC.")
     if not shutil.which("git"):
         sys.exit("git is needed (it comes with SteamOS and Bazzite; elsewhere install it with your package manager).")
 
     root = os.path.abspath(args.dir)
     tools = os.path.join(root, "tools")
-    repo = os.path.join(root, "DWGundam3-Recomp")
+    repo = os.path.join(root, "dwg3-recomp")
     os.makedirs(tools, exist_ok=True)
     if not args.iso and not os.path.exists(os.path.join(repo, "game", "extracted", "default.xex")):
-        sys.exit("Pass your disc image the first time: python3 setup_linux.py --iso /path/to/DWGundam3.iso")
+        sys.exit("Pass your disc image the first time: python3 setup_linux.py --iso /path/to/Dynasty Warriors: Gundam 3.iso")
     if args.iso and not os.path.exists(args.iso):
         sys.exit(f"{args.iso} doesn't exist.")
     free = shutil.disk_usage(root).free >> 30

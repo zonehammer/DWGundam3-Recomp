@@ -47,19 +47,22 @@ namespace dwg3::renderer
     uint32_t EarlyVblanks();
     // Frame pacing counters (1 ms bins, the last is 63 ms and longer) since the
     // start: what = 0 for the swaps (each frame handed to the host), 1 for the
-    // guest flips (the vblank that shows it). False without the renderer.
+    // guest flips (the vblank that shows it), 2 for the screen (bins are refreshes
+    // each game frame stayed up, Direct3D 12 only). False without the renderer.
     bool PacingBins(int what, uint32_t bins[64]);
     // Frame pacing: show each frame for exactly n refreshes of the display
     // (sync interval n, 1..4), or 0 to present each frame at once.
-    void SetPresentInterval(uint32_t n);
+    void SetPresentInterval(uint32_t n, double displayHz);
     // Copy render-to-texture results back into guest memory (Fracture kit recolouring).
     void SetResolveReadback(bool on);
     // GPU time so far in microseconds per kind of work (draws, render target
     // copies, resolves, texture loads, uploads, output, idle between
     // submissions, resolves' render target reads) and the number of frames measured; false if not measured.
     bool GpuTimes(uint64_t us[8], uint64_t& frames);
-    // Video memory this process uses on the card and the system's budget for it.
-    bool VideoMemory(uint64_t& usedMB, uint64_t& budgetMB);
+    // Video memory this process uses on the card and the system's budget for it,
+    // plus what its GPU allocations take in system memory (upload/readback heaps)
+    // and the whole process's private memory (0 where not measured).
+    bool VideoMemory(uint64_t& usedMB, uint64_t& budgetMB, uint64_t& systemMB, uint64_t& privateMB);
     // Rendering resolution scale (1 = 720p, 2 = 1440p, 3 = 2160p); before Start.
     void SetResolutionScale(uint32_t scale);
     void ToggleFullscreen();

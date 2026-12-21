@@ -25,6 +25,8 @@ __pycache__/
 
 # Your own launcher icon (may be game artwork: keep it out of git)
 /launcher/launcher.ico
+# Your own launcher background (kept out of git like the icon)
+/launcher/launcher_banner.png
 /dwg3_image.bin
 /soak/
 

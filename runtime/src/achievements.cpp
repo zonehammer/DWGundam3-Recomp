@@ -130,7 +130,7 @@ namespace dwg3::achievements
                     if (c == '\t' || c == '\n' || c == '\r') c = ' ';
                 return t;
             };
-            std::fprintf(f, "# Written by DWG3 Recomp for the launcher's achievements list.\n");
+            std::fprintf(f, "# Written by Dynasty Warriors: Gundam 3 Recomp for the launcher's achievements list.\n");
             for (auto& a : s_list)
                 std::fprintf(f, "%u\t%u\t%d\t%llu\t%d\t%s\t%s\n", a.id, a.gamerscore, a.unlocked ? 1 : 0,
                              (unsigned long long)a.unlockTime, a.secret ? 1 : 0, clean(a.name).c_str(),
@@ -146,7 +146,7 @@ namespace dwg3::achievements
             FILE* f = std::fopen(s_file.string().c_str(), "w");
             if (!f)
                 return;
-            std::fprintf(f, "# DWG3 Recomp achievements: id = unlock time (Unix seconds). Delete a line to re-lock it.\n");
+            std::fprintf(f, "# Dynasty Warriors: Gundam 3 Recomp achievements: id = unlock time (Unix seconds). Delete a line to re-lock it.\n");
             for (auto& a : s_list)
                 if (a.unlocked)
                     std::fprintf(f, "%u = %llu  # %s\n", a.id, (unsigned long long)a.unlockTime, a.name.c_str());

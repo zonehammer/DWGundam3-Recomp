@@ -823,7 +823,7 @@ constexpr uint32_t kPm4XeSwap = 0x64;
 namespace dwg3::fnc { void FrameTick(); }
 #endif
 
-#if GAME_FR
+#if GAME_FR || GAME_LP2
 namespace dwg3::prompts { void OnFrame(); }
 #endif
 
@@ -834,12 +834,12 @@ namespace dwg3::prompts { void OnFrame(); }
 // when the average is right.
 static void LogPacing(uint32_t (&gameBins)[64])
 {
-    static uint32_t before[2][64] = {};
-    uint32_t bins[3][64];
+    static uint32_t before[3][64] = {};
+    uint32_t bins[4][64];
     std::memcpy(bins[0], gameBins, sizeof(gameBins));
     std::memset(gameBins, 0, sizeof(gameBins));
     bool have = true;
-    for (int w = 0; w < 2 && have; w++)
+    for (int w = 0; w < 3 && have; w++)
     {
         uint32_t now[64];
         have = dwg3::renderer::PacingBins(w, now);
@@ -849,9 +849,9 @@ static void LogPacing(uint32_t (&gameBins)[64])
             before[w][i] = now[i];
         }
     }
-    static const char* const kNames[3] = { "game", "swaps", "flips" };
+    static const char* const kNames[4] = { "game", "swaps", "flips", "screen refreshes" };
     std::string line = "   Pacing (ms between frames: count):";
-    for (int w = 0; w < (have ? 3 : 1); w++)
+    for (int w = 0; w < (have ? 4 : 1); w++)
     {
         uint32_t total = 0;
         for (uint32_t n : bins[w])
@@ -874,9 +874,16 @@ static void LogPacing(uint32_t (&gameBins)[64])
     Log("%s", line.c_str());
 }
 
+#if GAME_JWSH
+namespace dwg3 { void VideoPoll(); }
+#endif
+
 static void NotePerformance()
 {
-#if GAME_FR
+#if GAME_JWSH
+    dwg3::VideoPoll();   // movies at 30 FPS while one plays (kernel/fs.cpp)
+#endif
+#if GAME_FR || GAME_LP2
     dwg3::prompts::OnFrame();   // button icons follow the input device
 #endif
 #if GAME_FNC
@@ -897,8 +904,20 @@ static void NotePerformance()
     last = now;
     frames++;
     static uint32_t gameBins[64];   // the game's own frames (VdSwap), 1 ms bins
-    gameBins[std::min(int(ms + 0.5), 63)]++;
     int fps = dwg3::options::Fps();
+    static int fpsBefore = fps;
+    if (fps != fpsBefore)           // a new frame rate: measure it on its own
+    {
+        fpsBefore = fps;
+        LogPacing(gameBins);        // closes the counters of the rate before
+        dwg3::options::GameSpeed();
+        start = now;
+        frames = 1;
+        over = 0;
+        worst = 0;
+        return;
+    }
+    gameBins[std::min(int(ms + 0.5), 63)]++;
     double target = 1000.0 / (fps > 0 ? fps : 60);
     if (ms > target * 1.5)
         over++;
@@ -912,6 +931,8 @@ static void NotePerformance()
         Log("Performance: %.0f fps average (target %d), slowest frame %.1f ms, %u of %u frames late, %u sent early",
             (frames - 1) / span, fps, worst, over, frames - 1, early - earlyBefore);
         earlyBefore = early;
+        if (double speed = dwg3::options::GameSpeed())
+            Log("   Game clock: %.2f%% of real time", speed * 100);
         // Where the GPU's time went in those frames (Direct3D 12).
         static uint64_t gpuBefore[8] = {}, gpuFramesBefore = 0;
         uint64_t gpu[8], gpuFrames;
@@ -930,10 +951,12 @@ static void NotePerformance()
                 "targets %.2f + writing %.2f], texture loads %.2f, uploads %.2f, output %.2f), idle between "
                 "submissions %.2f",
                 busy, ms[0], ms[1], ms[2] + ms[7], ms[7], ms[2], ms[3], ms[4], ms[5], ms[6]);
-            uint64_t vramUsed, vramBudget;
-            if (dwg3::renderer::VideoMemory(vramUsed, vramBudget))
-                Log("   Video memory: %llu MB used of %llu MB available%s", (unsigned long long)vramUsed,
-                    (unsigned long long)vramBudget, vramUsed > vramBudget ? " - OVER BUDGET (expect stutter)" : "");
+            uint64_t vramUsed, vramBudget, sysUsed, privUsed;
+            if (dwg3::renderer::VideoMemory(vramUsed, vramBudget, sysUsed, privUsed))
+                Log("   Video memory: %llu MB used of %llu MB available%s; GPU data in system memory %llu MB; "
+                    "process private memory %llu MB", (unsigned long long)vramUsed, (unsigned long long)vramBudget,
+                    vramUsed > vramBudget ? " - OVER BUDGET (expect stutter)" : "", (unsigned long long)sysUsed,
+                    (unsigned long long)privUsed);
         }
         LogPacing(gameBins);
         start = now;

@@ -344,14 +344,14 @@ namespace dwg3::os
         LogFatal("  faulting code: %s+0x%llX", shortName,
                  (unsigned long long)(mod ? pc - uintptr_t(mod) : pc));
         LogFlush();
-        ShowFatalMessage("DWG3 Recomp crashed.\n\nThe details are at the end of dwg3.log, next to DWG3Recomp.exe.");
+        ShowFatalMessage("Dynasty Warriors: Gundam 3 Recomp crashed.\n\nThe details are at the end of dwg3.log, next to DWG3Recomp.exe.");
         return EXCEPTION_CONTINUE_SEARCH;
     }
 
     void ShowFatalMessage(const char* text)
     {
         if (!GetConsoleWindow() && !std::getenv("CI") && !std::getenv("DWG3_NO_DIALOGS"))
-            MessageBoxA(nullptr, text, "DWG3 Recomp", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
+            MessageBoxA(nullptr, text, "Dynasty Warriors: Gundam 3 Recomp", MB_OK | MB_ICONERROR | MB_TOPMOST | MB_SETFOREGROUND);
     }
 
     // The display chosen in dwg3.ini (monitor = \\.\DISPLAYn), else the main one.
@@ -461,7 +461,7 @@ namespace dwg3::os
     uint8_t* ReserveWithAliases(uint64_t total, const AliasView* views, int viewCount, uint64_t physicalSize,
                                 const char** failureReason)
     {
-        int fd = memfd_create("dwg3-physical", 0);
+        int fd = memfd_create("fr-physical", 0);
         if (fd < 0 || ftruncate(fd, off_t(physicalSize)) != 0)
         {
             *failureReason = "memfd_create/ftruncate failed";

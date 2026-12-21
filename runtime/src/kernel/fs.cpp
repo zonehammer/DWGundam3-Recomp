@@ -8,10 +8,12 @@
 //   \Device\Harddisk0\Cache0        -> game/hdd/cache (read/write)
 #include "../game.h"
 #include "fs.h"
+#include <fstream>
 #include "../options.h"
 #include "../input.h"
 #include "../music.h"
 #include <atomic>
+#include <chrono>
 #include "kernel.h"
 #include "objects.h"
 #include "threads.h"
@@ -37,6 +39,10 @@ namespace dwg3::keyprompts
 
 using namespace dwg3;
 
+namespace dwg3::ini_override
+{
+    const fs::path& OverridePath();
+}
 namespace dwg3::prompts
 {
     std::filesystem::path SubstituteTexture(const std::filesystem::path& host, const std::filesystem::path& hddDir);
@@ -175,6 +181,11 @@ namespace
         fs::path host = best->root;
         for (const auto& comp : comps)
             host = MatchComponent(host, comp);
+        // Cheats: our changed copy of the game's settings (ini_override.cpp).
+        static const std::string kCoalesced = "\\xenon\\cooked\\coalesced.ini";
+        if (const fs::path& o = dwg3::ini_override::OverridePath(); !o.empty() && lp.size() >= kCoalesced.size() &&
+            lp.compare(lp.size() - kCoalesced.size(), kCoalesced.size(), kCoalesced) == 0)
+            return { o, best, true };
         return { host, best, true };
     }
 
@@ -185,6 +196,15 @@ namespace
     std::atomic<int> s_openVideos{ 0 };
     // Movie files open (any format): the pause menu's quit hint stays off.
     std::atomic<int> s_openMovies{ 0 };
+    // Lost Planet 2 opens every .bik at startup and keeps them open, so there a movie
+    // counts as playing while it is being read (VideoPoll, from the frame tick).
+    std::atomic<uint64_t> s_movieReadMs{ 0 };
+    uint64_t NowMs()
+    {
+        return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now().time_since_epoch()).count());
+    }
+    constexpr uint64_t kMovieReadWindowMs = 1500;
 
     // Startup logo movies open now (input.cpp presses A through them with skip_intro).
     void IntroMovie(bool open)
@@ -198,7 +218,7 @@ namespace
     {
         if (!options::VideoMode())
             return;
-        if (s_openVideos.fetch_add(1) == 0)
+        if (s_openVideos.fetch_add(1) == 0 && !GAME_JWSH)
         {
             options::SetFpsOverride(30);
             SetBroadcastWake(true);
@@ -208,7 +228,7 @@ namespace
 
     void VideoFileClosed()
     {
-        if (s_openVideos.fetch_sub(1) == 1)
+        if (s_openVideos.fetch_sub(1) == 1 && !GAME_JWSH)
         {
             options::SetFpsOverride(0);
             SetBroadcastWake(false);
@@ -582,7 +602,27 @@ namespace
 
 namespace dwg3
 {
+#if GAME_JWSH
+    bool MoviePlaying() { return NowMs() - s_movieReadMs.load() < kMovieReadWindowMs; }
+
+    // Video mode follows a movie being read, not its file being open.
+    void VideoPoll()
+    {
+        static bool on = false;
+        bool want = options::VideoMode() && MoviePlaying();
+        if (want == on)
+            return;
+        on = want;
+        options::SetFpsOverride(want ? 30 : 0);
+        SetBroadcastWake(want);
+        if (want)
+            Log("Video mode on (a movie is playing): 30 FPS, broadcast wake-ups");
+        else
+            Log("Video mode off: back to %d FPS", options::Fps());
+    }
+#else
     bool MoviePlaying() { return s_openMovies.load() > 0; }
+#endif
 
     void InitFileSystem(const fs::path& gameDir, const fs::path& hddDir)
     {
@@ -708,6 +748,8 @@ GUEST_IMPORT(NtReadFile)
             keyprompts::PatchRead(f->hostPath.string(), f->position, buffer, uint32_t(got));
 #endif
         f->position += got;
+        if (f->movie && got)
+            s_movieReadMs = NowMs();
         music::GameRead(buffer, uint32_t(got), !f->music.empty());
     }
     uint32_t status = (got == 0 && length > 0) ? STATUS_END_OF_FILE : STATUS_SUCCESS;
@@ -764,8 +806,16 @@ GUEST_IMPORT(NtWriteFile)
             f->position = Ld64(offPtr);
         SeekTo(f->fp, f->position);
         put = std::fwrite(HostPtr(buffer), 1, length, f->fp);
+        // Straight to disk: the game keeps its save file open for the whole
+        // session and never closes or flushes it, so anything left in the C
+        // runtime's buffer was lost on quitting or a crash - a save cut short,
+        // which the game then refuses and makes again from scratch.
+        std::fflush(f->fp);
         f->position += put;
     }
+    if (f->guestPath.size() > 5 && _strnicmp(f->guestPath.c_str(), "save:", 5) == 0)
+        Log("Save: wrote %u bytes to %s at %llu", uint32_t(put), f->guestPath.c_str(),
+            (unsigned long long)(f->position - put));
     CompleteIo(ctx, Arg(ctx, 4), Arg(ctx, 1), Arg(ctx, 2), STATUS_SUCCESS, uint32_t(put));
     Ret(ctx, STATUS_SUCCESS);
 }
@@ -1008,6 +1058,44 @@ GUEST_IMPORT(ObDeleteSymbolicLink)
     std::string link = Lower(NormalizeGuest(ReadAnsiString(Arg(ctx, 0))));
     std::lock_guard lock(s_vfsLock);
     s_symlinks.erase(link);
+    Ret(ctx, STATUS_SUCCESS);
+}
+
+// XexLoadImageHeaders(ANSI_STRING* path, void* buffer, size): the headers of a .xex,
+// with the security info's file offset (+0x10) turned into an address, as the loader
+// leaves it (the caller reads the media id through it).
+GUEST_IMPORT(XexLoadImageHeaders)
+{
+    std::string guest = ReadAnsiString(Arg(ctx, 0));
+    uint32_t buffer = Arg(ctx, 1), size = Arg(ctx, 2);
+    Resolved r = ResolveGuestPath(guest);
+    std::ifstream in;
+    if (r.ok)
+        in.open(r.host, std::ios::binary);
+    if (!in)
+    {
+        Log("XexLoadImageHeaders(\"%s\"): not found", guest.c_str());
+        return Ret(ctx, STATUS_OBJECT_NAME_NOT_FOUND);
+    }
+    auto be32 = [](const char* p) {
+        uint32_t v;
+        std::memcpy(&v, p, 4);
+        return __builtin_bswap32(v);
+    };
+    char head[0x18];
+    if (!in.read(head, sizeof(head)) || std::memcmp(head, "XEX2", 4))
+        return Ret(ctx, 0xC000007B /* STATUS_INVALID_IMAGE_FORMAT */);
+    uint32_t headers = be32(head + 8), security = be32(head + 0x10);
+    if (headers > size || security + 0x150 > headers)
+        return Ret(ctx, STATUS_BUFFER_TOO_SMALL);
+    std::vector<char> data(headers);
+    in.seekg(0);
+    if (!in.read(data.data(), headers))
+        return Ret(ctx, STATUS_END_OF_FILE);
+    if (buffer >= 0xA0000000u)
+        PrepareHostWrite(buffer, headers);
+    std::memcpy(HostPtr(buffer), data.data(), headers);
+    St32(buffer + 0x10, buffer + security);
     Ret(ctx, STATUS_SUCCESS);
 }
 

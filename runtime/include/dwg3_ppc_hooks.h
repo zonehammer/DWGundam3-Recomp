@@ -7,24 +7,24 @@ struct PPCContext;
 
 // Xbox 360 timebase: 50 MHz. Replaces the recompiler's default (host __rdtsc,
 // which ticks at GHz rates and would make every game timer run far too fast).
-uint64_t Dwg3QueryTimebase();
-#define PPC_QUERY_TIMEBASE() Dwg3QueryTimebase()
+uint64_t FrQueryTimebase();
+#define PPC_QUERY_TIMEBASE() FrQueryTimebase()
 
 // Indirect calls (bctrl / function pointers / vtables): report misses instead of
 // jumping through a null table entry.
-[[noreturn]] void Dwg3IndirectCallMiss(PPCContext& ctx, uint8_t* base, uint32_t target);
+[[noreturn]] void FrIndirectCallMiss(PPCContext& ctx, uint8_t* base, uint32_t target);
 #define PPC_CALL_INDIRECT_FUNC(x)                                       \
     do {                                                                \
         uint32_t wetTarget__ = uint32_t(x);                             \
         if (wetTarget__ < PPC_CODE_BASE || wetTarget__ >= PPC_CODE_BASE + PPC_CODE_SIZE) [[unlikely]] \
-            Dwg3IndirectCallMiss(ctx, base, wetTarget__);                \
+            FrIndirectCallMiss(ctx, base, wetTarget__);                \
         auto* wetFn__ = PPC_LOOKUP_FUNC(base, wetTarget__);             \
         if (!wetFn__) [[unlikely]]                                      \
-            Dwg3IndirectCallMiss(ctx, base, wetTarget__);                \
+            FrIndirectCallMiss(ctx, base, wetTarget__);                \
         wetFn__(ctx, base);                                             \
     } while (0)
 
 // Stores the recompiler marks as MMIO (preceded by eieio): the XMA decoder's
 // registers and the GPU's. Performs the store, then lets the runtime react.
-void Dwg3MmioStore32(uint32_t address, uint32_t value);
-#define PPC_MM_STORE_U32(x, y) Dwg3MmioStore32(uint32_t(x), uint32_t(y))
+void FrMmioStore32(uint32_t address, uint32_t value);
+#define PPC_MM_STORE_U32(x, y) FrMmioStore32(uint32_t(x), uint32_t(y))

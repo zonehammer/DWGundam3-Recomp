@@ -121,10 +121,10 @@ namespace dwg3
     void CallGuest(PPCContext& ctx, uint32_t address)
     {
         if (address < PPC_CODE_BASE || address >= PPC_CODE_BASE + PPC_CODE_SIZE)
-            Dwg3IndirectCallMiss(ctx, g_mem.base, address);
+            FrIndirectCallMiss(ctx, g_mem.base, address);
         PPCFunc* fn = PPC_LOOKUP_FUNC(g_mem.base, address);
         if (!fn)
-            Dwg3IndirectCallMiss(ctx, g_mem.base, address);
+            FrIndirectCallMiss(ctx, g_mem.base, address);
         fn(ctx, g_mem.base);
     }
 
@@ -141,6 +141,37 @@ namespace dwg3
         std::unique_lock lock(DispatchLock());
         while (t.suspendCount > 0)
             DispatchWait(lock, nullptr, 0, std::nullopt);
+    }
+
+    std::atomic<int> g_suspendRequests{ 0 };
+
+    // Called around every import while some thread has been asked to stop.
+    void ParkIfSuspended()
+    {
+        GuestThread* t = CurrentThread();
+        if (!t || !t->stopRequested.exchange(false))
+            return;
+        g_suspendRequests--;
+        WaitScope scope("being resumed (suspended by another thread)");
+        WaitWhileSuspended(*t);
+    }
+
+    // Takes one suspension off; returns the count before.
+    static int32_t ResumeThreadOnce(GuestThread& t)
+    {
+        int32_t prev;
+        {
+            std::lock_guard lock(DispatchLock());
+            prev = t.suspendCount;
+            if (prev > 0)
+                t.suspendCount--;
+            else
+                t.resumePending = true;
+            if (prev <= 1 && t.stopRequested.exchange(false))
+                g_suspendRequests--;
+        }
+        DispatchNotify(&t);
+        return prev;
     }
 
     [[noreturn]] void ExitGuestThread(uint32_t exitCode)
@@ -483,14 +514,14 @@ namespace dwg3
 
 using namespace dwg3;
 
-[[noreturn]] void Dwg3IndirectCallMiss(PPCContext& ctx, uint8_t* base, uint32_t target)
+[[noreturn]] void FrIndirectCallMiss(PPCContext& ctx, uint8_t* base, uint32_t target)
 {
     LogFatal("Indirect call to 0x%08X, which is not a recompiled function (lr=0x%08llX)",
              target, (unsigned long long)ctx.lr);
     LogFatal("  If this address is real code, add it to config/DWG3_config.toml `functions` and recompile.");
     LogCrashContext();
     LogFlush();
-    os::ShowFatalMessage("DWG3 Recomp stopped (the game called code that wasn't recompiled).\n\nThe details are at the end of dwg3.log.");
+    os::ShowFatalMessage("Dynasty Warriors: Gundam 3 Recomp stopped (the game called code that wasn't recompiled).\n\nThe details are at the end of dwg3.log.");
     os::ExitProcess(1);
 }
 
@@ -527,14 +558,7 @@ GUEST_IMPORT(NtResumeThread)
     auto t = LookupHandleAs<GuestThread>(Arg(ctx, 0), ObjType::Thread);
     if (!t)
         return Ret(ctx, STATUS_INVALID_HANDLE);
-    int32_t prev;
-    {
-        std::lock_guard lock(DispatchLock());
-        prev = t->suspendCount;
-        if (t->suspendCount > 0)
-            t->suspendCount--;
-    }
-    DispatchNotify(t.get());
+    int32_t prev = ResumeThreadOnce(*t);
     if (Arg(ctx, 1))
         St32(Arg(ctx, 1), uint32_t(prev));
     Ret(ctx, STATUS_SUCCESS);
@@ -546,14 +570,7 @@ GUEST_IMPORT(KeResumeThread)
     auto t = ThreadFromGuest(Arg(ctx, 0));
     if (!t)
         return Ret(ctx, 0);
-    int32_t prev;
-    {
-        std::lock_guard lock(DispatchLock());
-        prev = t->suspendCount;
-        if (t->suspendCount > 0)
-            t->suspendCount--;
-    }
-    DispatchNotify(t.get());
+    int32_t prev = ResumeThreadOnce(*t);
     Ret(ctx, uint32_t(prev));
 }
 
@@ -569,19 +586,48 @@ GUEST_IMPORT(ObLookupThreadByThreadId)
 }
 
 // NtSuspendThread(handle, previous_suspend_count*)
+//
+// A thread suspending itself sleeps here until it is resumed (Lost Planet 2's movie
+// threads do it whenever they have nothing to do, then look at their state again).
+// They say they are idle just before this call, and a resume that arrives in between
+// is lost. On the console the gap is a few instructions on a thread's own core; here
+// the host can run anything in it, so such a resume is remembered and ends the sleep
+// at once. The threads treat that as any other wake-up.
+//
+// Another thread is stopped at its next import, never in the middle of one: it could
+// hold a host lock the rest of the game needs.
 GUEST_IMPORT(NtSuspendThread)
 {
     auto t = LookupHandleAs<GuestThread>(Arg(ctx, 0), ObjType::Thread);
     if (!t)
         return Ret(ctx, STATUS_INVALID_HANDLE);
+    const bool self = t.get() == CurrentThread();
     int32_t prev;
+    bool sleep = false;
     {
         std::lock_guard lock(DispatchLock());
-        prev = t->suspendCount++;
+        prev = t->suspendCount;
+        if (prev >= 127)
+            return Ret(ctx, 0xC000004A /* STATUS_SUSPEND_COUNT_EXCEEDED */);
+        if (self && t->resumePending)
+            t->resumePending = false;
+        else
+        {
+            t->suspendCount++;
+            t->resumePending = false;
+            sleep = self;
+            if (!self && prev == 0 && !t->exited && !t->stopRequested.exchange(true))
+                g_suspendRequests++;
+        }
     }
-    // Only takes effect for threads that have not started yet; suspending a running
-    // thread needs cooperative safe points the recompiled code doesn't have.
-    TraceCall("NtSuspendThread", ctx, "suspending a running thread is not supported");
+    static std::atomic<int> logged{ 0 };
+    if (logged++ < 16)
+        Log("NtSuspendThread: thread %u %s", t->id, !self ? "stopped by another thread" : sleep ? "sleeps until resumed" : "was already resumed");
+    if (sleep)
+    {
+        WaitScope scope("being resumed (suspended itself)");
+        WaitWhileSuspended(*t);
+    }
     if (Arg(ctx, 1))
         St32(Arg(ctx, 1), uint32_t(prev));
     Ret(ctx, STATUS_SUCCESS);

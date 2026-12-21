@@ -7,8 +7,8 @@
 //
 // Hook points and the camera layout are from nikolaygorb/wetrecomp (MIT):
 // Cam3rd::Update (sub_829BA128) gathers its input in sub_829B8078: the right
-// stick from its Dwg3CameraInput (camera+488, device at +4) through
-// Dwg3CameraInputFilter::ModifyAndFilterRightStickValue (sub_829A64B8, filter at
+// stick from its FrCameraInput (camera+488, device at +4) through
+// FrCameraInputFilter::ModifyAndFilterRightStickValue (sub_829A64B8, filter at
 // camera+492) with the in-game invert options (bytes +2/+3 of camera+496); no
 // invert option set flips both axes. It sets "right stick touched" bits in the
 // camera flags (0x2 raw, 0x80 filtered); only then does Update run the manual
@@ -129,7 +129,7 @@ namespace
 }
 
 // 0x829B80EC in the camera input gather, before the right stick is read. r29 = camera.
-void Dwg3MouseLookGather(PPCRegister& r29)
+void FrMouseLookGather(PPCRegister& r29)
 {
     t_turn = {};
     dwg3::photo::NoteThirdPersonCamera();
@@ -158,7 +158,7 @@ void Dwg3MouseLookGather(PPCRegister& r29)
 
 // 0x829B82D0, the store of the camera flags: r10 = flags, r29 = camera. While the
 // mouse turns, the "right stick touched" bits make Update run the manual orbit step.
-void Dwg3MouseLookTouched(PPCRegister& r10, PPCRegister& r29)
+void FrMouseLookTouched(PPCRegister& r10, PPCRegister& r29)
 {
     if (Disabled() || !dwg3::options::MouseAim() || !dwg3::options::MouseNative() || !HasInput(r29.u32))
         return;
@@ -170,7 +170,7 @@ void Dwg3MouseLookTouched(PPCRegister& r10, PPCRegister& r29)
 
 // 0x829AB4DC in the yaw / pitch step, before sub_829A8168: f2 = delta (radians),
 // f28 = turn speed, r30 = where the result goes, r31 = camera.
-void Dwg3MouseLookTurn(PPCRegister& r1, PPCRegister& r30, PPCRegister& r31, PPCRegister& f2, PPCRegister& f28)
+void FrMouseLookTurn(PPCRegister& r1, PPCRegister& r30, PPCRegister& r31, PPCRegister& f2, PPCRegister& f28)
 {
     if (t_turn.camera != r31.u32)
         return;

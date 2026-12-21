@@ -228,6 +228,13 @@ GUEST_IMPORT(_snprintf)
     Ret(ctx, uint32_t(PutNarrow(Arg(ctx, 0), FormatGuestString(ReadCString(Arg(ctx, 2)), a), Arg(ctx, 1))));
 }
 
+// vsprintf(buffer, format, va_list)
+GUEST_IMPORT(vsprintf)
+{
+    GuestArgs a = GuestArgs::FromVaList(Arg(ctx, 2));
+    Ret(ctx, uint32_t(PutNarrow(Arg(ctx, 0), FormatGuestString(ReadCString(Arg(ctx, 1)), a), -1)));
+}
+
 // _vsnprintf(buffer, count, format, va_list)
 GUEST_IMPORT(_vsnprintf)
 {

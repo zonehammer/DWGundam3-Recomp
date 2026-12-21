@@ -18,7 +18,7 @@ index 00c42349d..307389334 100644
 +
  #endif  // XENIA_APU_XAUDIO2_XAUDIO2_API_H_
 diff --git a/src/xenia/apu/xma_context.cc b/src/xenia/apu/xma_context.cc
-index 27b07ba28..c79a587be 100644
+index 27b07ba28..9e8669247 100644
 --- a/src/xenia/apu/xma_context.cc
 +++ b/src/xenia/apu/xma_context.cc
 @@ -9,11 +9,11 @@
@@ -884,7 +884,7 @@ index 27b07ba28..c79a587be 100644
      }
    }
 diff --git a/src/xenia/apu/xma_context.h b/src/xenia/apu/xma_context.h
-index 52e97ee47..d0c5c69c3 100644
+index 52e97ee47..f16140a6b 100644
 --- a/src/xenia/apu/xma_context.h
 +++ b/src/xenia/apu/xma_context.h
 @@ -14,8 +14,14 @@
@@ -1164,7 +1164,7 @@ index 52e97ee47..d0c5c69c3 100644
  }  // namespace apu
 diff --git a/src/xenia/apu/xma_context_new.cc b/src/xenia/apu/xma_context_new.cc
 new file mode 100644
-index 000000000..ceb1d2897
+index 000000000..c0402b641
 --- /dev/null
 +++ b/src/xenia/apu/xma_context_new.cc
 @@ -0,0 +1,1062 @@
@@ -2382,11 +2382,11 @@ index 000000000..a938c5b69
 +}  // namespace xe
 +
 +#endif  // XENIA_APU_XMA_CONTEXT_H_
-diff --git a/src/xenia/apu/xma_context_old_dwg3.cc b/src/xenia/apu/xma_context_old_dwg3.cc
+diff --git a/src/xenia/apu/xma_context_old_fr.cc b/src/xenia/apu/xma_context_old_fr.cc
 new file mode 100644
-index 000000000..ac6200a3c
+index 000000000..1a236bf2e
 --- /dev/null
-+++ b/src/xenia/apu/xma_context_old_dwg3.cc
++++ b/src/xenia/apu/xma_context_old_fr.cc
 @@ -0,0 +1,924 @@
 +/**
 +******************************************************************************
@@ -2397,7 +2397,7 @@ index 000000000..ac6200a3c
 +******************************************************************************
 +*/
 +
-+#include "xenia/apu/xma_context_old_dwg3.h"
++#include "xenia/apu/xma_context_old_fr.h"
 +
 +#include <algorithm>
 +#include <cstdio>
@@ -3312,11 +3312,11 @@ index 000000000..ac6200a3c
 +
 +}  // namespace apu
 +}  // namespace xe
-diff --git a/src/xenia/apu/xma_context_old_dwg3.h b/src/xenia/apu/xma_context_old_dwg3.h
+diff --git a/src/xenia/apu/xma_context_old_fr.h b/src/xenia/apu/xma_context_old_fr.h
 new file mode 100644
-index 000000000..fb77db363
+index 000000000..243bd5074
 --- /dev/null
-+++ b/src/xenia/apu/xma_context_old_dwg3.h
++++ b/src/xenia/apu/xma_context_old_fr.h
 @@ -0,0 +1,97 @@
 +/**
 + * WET: mainline Xenia's XMA decoder (the one used up to 0.1.3), kept as a
@@ -3568,7 +3568,7 @@ index 8f6087b05..47c87eec0 100644
  
  static void set_name(HANDLE thread, const std::string_view name) {
 diff --git a/src/xenia/gpu/command_processor.cc b/src/xenia/gpu/command_processor.cc
-index ce08d19bd..a0e824f4f 100644
+index ce08d19bd..5a67b6556 100644
 --- a/src/xenia/gpu/command_processor.cc
 +++ b/src/xenia/gpu/command_processor.cc
 @@ -9,6 +9,15 @@
@@ -3595,7 +3595,7 @@ index ce08d19bd..a0e824f4f 100644
  #include "xenia/gpu/xenos.h"
  #include "xenia/kernel/kernel_state.h"
  #include "xenia/kernel/user_module.h"
-@@ -32,6 +42,361 @@
+@@ -32,6 +42,365 @@
  namespace xe {
  namespace gpu {
  
@@ -3630,7 +3630,7 @@ index ce08d19bd..a0e824f4f 100644
 +bool dwg3_in_borders = false;
 +}  // namespace
 +
-+bool Dwg3IsBorderDraw(const Shader* pixel_shader, uint32_t swap_count) {
++bool FrIsBorderDraw(const Shader* pixel_shader, uint32_t swap_count) {
 +  uint64_t hash = pixel_shader ? pixel_shader->ucode_data_hash() : 0;
 +  if (hash == dwg3_grain_ps_hash) {
 +    dwg3_composite_frame = swap_count;
@@ -3644,10 +3644,10 @@ index ce08d19bd..a0e824f4f 100644
 +  return dwg3_in_borders;
 +}
 +
-+float Dwg3HudSqueeze(const Shader* pixel_shader, uint32_t swap_count) {
++float FrHudSqueeze(const Shader* pixel_shader, uint32_t swap_count) {
 +  // Draws after the composite in the same frame are the HUD - except the
 +  // border rectangles, which span the whole screen.
-+  if (Dwg3IsBorderDraw(pixel_shader, swap_count) ||
++  if (FrIsBorderDraw(pixel_shader, swap_count) ||
 +      dwg3_composite_frame != swap_count ||
 +      (pixel_shader && pixel_shader->ucode_data_hash() == dwg3_grain_ps_hash)) {
 +    return 1.0f;
@@ -3660,19 +3660,19 @@ index ce08d19bd..a0e824f4f 100644
 +// WET diagnostics: WAIT_REG_MEM waits that didn't match at once - what they
 +// waited for and for how long (logged as the count passes powers of two).
 +namespace {
-+struct Dwg3WaitStat {
++struct FrWaitStat {
 +  uint64_t key = 0;  // is_memory << 63 | wait_info << 40 | address
 +  uint32_t ref = 0, mask = 0;
 +  uint64_t count = 0, total_us = 0, max_us = 0;
 +};
-+Dwg3WaitStat dwg3_wait_stats[24];
++FrWaitStat dwg3_wait_stats[24];
 +uint64_t dwg3_wait_total = 0, dwg3_wait_total_us = 0;
 +
-+void Dwg3NoteWait(bool is_memory, uint32_t wait_info, uint32_t address,
++void FrNoteWait(bool is_memory, uint32_t wait_info, uint32_t address,
 +                 uint32_t ref, uint32_t mask, uint64_t us) {
 +  uint64_t key = (uint64_t(is_memory) << 63) | (uint64_t(wait_info & 0xFF) << 40) |
 +                 address;
-+  Dwg3WaitStat* slot = nullptr;
++  FrWaitStat* slot = nullptr;
 +  for (auto& s : dwg3_wait_stats) {
 +    if (s.count && s.key == key) { slot = &s; break; }
 +    if (!s.count && !slot) slot = &s;
@@ -3701,7 +3701,7 @@ index ce08d19bd..a0e824f4f 100644
 +}  // namespace
 +#endif
 +
-+void Dwg3TraceDraw(const RegisterFile& regs, const Memory& memory,
++void FrTraceDraw(const RegisterFile& regs, const Memory& memory,
 +                  const Shader& vertex_shader, const Shader* pixel_shader,
 +                  uint32_t prim_type, uint32_t index_count, bool indexed) {
 +  XELOGW("DRAWTRACE: draw VS {:016X} PS {:016X} prim {} count {} indexed {}",
@@ -3831,7 +3831,7 @@ index ce08d19bd..a0e824f4f 100644
 +// The base level of each 2D texture a draw reads, once per address, as it is in
 +// guest memory (tiled, guest endianness): texdump/<address>_f<format>_<w>x<h>_
 +// t<tiled>_e<endian>_p<pitch>.bin. tools/texdump_view.py makes pictures of them.
-+void Dwg3DumpTextures(const RegisterFile& regs, const Memory& memory,
++void FrDumpTextures(const RegisterFile& regs, const Memory& memory,
 +                     const Shader* pixel_shader) {
 +  if (!pixel_shader) return;
 +  static std::set<uint32_t> s_done;
@@ -3870,8 +3870,12 @@ index ce08d19bd..a0e824f4f 100644
 +                         bool, uint32_t, uint32_t, uint32_t, uint8_t*, uint32_t,
 +                         uint32_t) = nullptr;
 +std::atomic<bool> dwg3_texture_recheck{false};
++std::atomic<bool> dwg3_texture_hd_refresh{false};
++bool (*dwg3_texture_replace)(uint32_t, uint32_t, uint32_t, bool, uint32_t,
++                             uint32_t, const uint8_t*, uint32_t&,
++                             std::vector<uint8_t>*) = nullptr;
 +
-+void Dwg3CheckTextures(const RegisterFile& regs, Memory& memory,
++void FrCheckTextures(const RegisterFile& regs, Memory& memory,
 +                      const Shader* pixel_shader) {
 +  if (!pixel_shader || !dwg3_texture_seen) return;
 +  // Address -> the first 16 bytes when last looked at (cheap to compare per draw).
@@ -3926,13 +3930,13 @@ index ce08d19bd..a0e824f4f 100644
 +  }
 +}
 +
-+void Dwg3TraceSkip(const Shader& vertex_shader, const char* why,
++void FrTraceSkip(const Shader& vertex_shader, const char* why,
 +                  uint32_t index_count) {
 +  XELOGW("DRAWTRACE: draw VS {:016X} skipped ({}), count {}",
 +         vertex_shader.ucode_data_hash(), why, index_count);
 +}
 +
-+void Dwg3TraceState(const RegisterFile& regs, uint32_t host_vertex_count) {
++void FrTraceState(const RegisterFile& regs, uint32_t host_vertex_count) {
 +  auto r = [&](uint32_t i) { return regs.values[i]; };
 +  auto f = [&](uint32_t i) { return regs.Get<float>(i); };
 +  XELOGW(
@@ -3957,7 +3961,7 @@ index ce08d19bd..a0e824f4f 100644
  using namespace xe::gpu::xenos;
  
  CommandProcessor::CommandProcessor(GraphicsSystem* graphics_system,
-@@ -244,6 +609,7 @@ void CommandProcessor::WorkerThreadMain() {
+@@ -244,6 +613,7 @@ void CommandProcessor::WorkerThreadMain() {
        xe::store_and_swap<uint32_t>(
            memory_->TranslatePhysical(read_ptr_writeback_ptr_), read_ptr_index_);
      }
@@ -3965,7 +3969,7 @@ index ce08d19bd..a0e824f4f 100644
  
      // FIXME: We're supposed to process the WAIT_UNTIL register at this point,
      // but no games seem to actually use it.
-@@ -349,6 +715,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
+@@ -349,6 +719,7 @@ void CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
        uint32_t scratch_addr = regs.values[XE_GPU_REG_SCRATCH_ADDR];
        uint32_t mem_addr = scratch_addr + (scratch_reg * 4);
        xe::store_and_swap<uint32_t>(memory_->TranslatePhysical(mem_addr), value);
@@ -3973,12 +3977,12 @@ index ce08d19bd..a0e824f4f 100644
      }
    } else {
      switch (index) {
-@@ -633,6 +1000,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
+@@ -633,6 +1004,26 @@ bool CommandProcessor::ExecutePacket(RingBuffer* reader) {
    }
  }
  
 +#if XE_WET_RUNTIME
-+void CommandProcessor::Dwg3WriteRegistersBE(uint32_t index,
++void CommandProcessor::FrWriteRegistersBE(uint32_t index,
 +                                           const uint32_t* values_be,
 +                                           uint32_t count) {
 +  for (uint32_t i = 0; i < count; ++i) {
@@ -3986,27 +3990,27 @@ index ce08d19bd..a0e824f4f 100644
 +  }
 +}
 +
-+void CommandProcessor::Dwg3WriteRegistersFromRing(RingBuffer* reader,
++void CommandProcessor::FrWriteRegistersFromRing(RingBuffer* reader,
 +                                                 uint32_t index,
 +                                                 uint32_t count) {
 +  if (dwg3_packet_scratch_.size() < count) {
 +    dwg3_packet_scratch_.resize(std::max<size_t>(count, 4096));
 +  }
 +  reader->Read(dwg3_packet_scratch_.data(), count * sizeof(uint32_t));
-+  Dwg3WriteRegistersBE(index, dwg3_packet_scratch_.data(), count);
++  FrWriteRegistersBE(index, dwg3_packet_scratch_.data(), count);
 +}
 +#endif
 +
  bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
    // Type-0 packet.
    // Write count registers in sequence to the registers starting at
-@@ -650,6 +1037,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
+@@ -650,6 +1041,13 @@ bool CommandProcessor::ExecutePacketType0(RingBuffer* reader, uint32_t packet) {
  
    uint32_t base_index = (packet & 0x7FFF);
    uint32_t write_one_reg = (packet >> 15) & 0x1;
 +#if XE_WET_RUNTIME
 +  if (!write_one_reg) {
-+    Dwg3WriteRegistersFromRing(reader, base_index, count);
++    FrWriteRegistersFromRing(reader, base_index, count);
 +    trace_writer_.WritePacketEnd();
 +    return true;
 +  }
@@ -4014,7 +4018,7 @@ index ce08d19bd..a0e824f4f 100644
    for (uint32_t m = 0; m < count; m++) {
      uint32_t reg_data = reader->ReadAndSwap<uint32_t>();
      uint32_t target_index = write_one_reg ? base_index : base_index + m;
-@@ -743,21 +1137,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
+@@ -743,21 +1141,26 @@ bool CommandProcessor::ExecutePacketType3(RingBuffer* reader, uint32_t packet) {
        break;
      case PM4_MEM_WRITE:
        result = ExecutePacketType3_MEM_WRITE(reader, packet, count);
@@ -4041,7 +4045,7 @@ index ce08d19bd..a0e824f4f 100644
        break;
      case PM4_DRAW_INDX:
        result = ExecutePacketType3_DRAW_INDX(reader, packet, count);
-@@ -932,11 +1331,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
+@@ -932,11 +1335,49 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(RingBuffer* reader,
    uint32_t frontbuffer_ptr = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_width = reader->ReadAndSwap<uint32_t>();
    uint32_t frontbuffer_height = reader->ReadAndSwap<uint32_t>();
@@ -4068,7 +4072,7 @@ index ce08d19bd..a0e824f4f 100644
  
    IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
 +#if XE_WET_RUNTIME
-+  Dwg3NoteSwap();
++  FrNoteSwap();
 +#endif
 +
 +  if (swap_fetch) {
@@ -4092,13 +4096,13 @@ index ce08d19bd..a0e824f4f 100644
    return true;
  }
  
-@@ -974,7 +1411,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -974,7 +1415,24 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
                  : register_file_->values[poll_reg_addr];
  
    bool matched = false;
 +#if XE_WET_RUNTIME
 +  // The game's wait after a swap for its vblank handler to clear the flip
-+  // flag (memory == 0) - see Dwg3CpFlipWait.
++  // flag (memory == 0) - see FrCpFlipWait.
 +  const bool dwg3_flip_wait =
 +      is_memory && (wait_info & 7) == 3 && ref == 0 && mask == 0xFFFFFFFF;
 +  // WET diagnostics: which waits the title issues and how long they take.
@@ -4117,7 +4121,7 @@ index ce08d19bd..a0e824f4f 100644
      uint32_t value = value_ref;
      if (is_memory) {
        trace_writer_.WriteMemoryRead(CpuToGpu(poll_reg_addr & ~uint32_t(0x3)),
-@@ -1013,16 +1467,31 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1013,16 +1471,31 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
          matched = true;
          break;
      }
@@ -4125,7 +4129,7 @@ index ce08d19bd..a0e824f4f 100644
 +    if (!matched && dwg3_wait_loops == 1) {
 +      dwg3_wait_start = std::chrono::steady_clock::now();
 +      if (dwg3_flip_wait) {
-+        Dwg3CpFlipWait(false);
++        FrCpFlipWait(false);
 +      }
 +    }
 +#endif
@@ -4149,16 +4153,16 @@ index ce08d19bd..a0e824f4f 100644
          xe::threading::SyncMemory();
          ReturnFromWait();
  
-@@ -1035,6 +1504,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
+@@ -1035,6 +1508,17 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(RingBuffer* reader,
        }
      }
    } while (!matched);
 +#if XE_WET_RUNTIME
 +  if (dwg3_flip_wait) {
-+    Dwg3CpFlipWait(true);
++    FrCpFlipWait(true);
 +  }
 +  if (dwg3_wait_loops > 1) {
-+    Dwg3NoteWait(is_memory, wait_info, poll_reg_addr, ref, mask,
++    FrNoteWait(is_memory, wait_info, poll_reg_addr, ref, mask,
 +                uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
 +                             std::chrono::steady_clock::now() - dwg3_wait_start)
 +                             .count()));
@@ -4167,13 +4171,13 @@ index ce08d19bd..a0e824f4f 100644
  
    return true;
  }
-@@ -1271,7 +1751,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
+@@ -1271,7 +1755,27 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader,
      // Older versions of D3D also checks for ZFail (4D5307D5).
      bool is_end_via_z_fail = pSampleCounts->ZFail_A == kQueryFinished &&
                               pSampleCounts->ZFail_B == kQueryFinished;
 +#if XE_WET_RUNTIME
 +    if (dwg3_real_occlusion &&
-+        Dwg3OcclusionEvent(is_end_via_z_pass || is_end_via_z_fail,
++        FrOcclusionEvent(is_end_via_z_pass || is_end_via_z_fail,
 +                          register_file_->values[XE_GPU_REG_RB_SAMPLE_COUNT_ADDR])) {
 +      return true;
 +    }
@@ -4195,12 +4199,12 @@ index ce08d19bd..a0e824f4f 100644
      if (is_end_via_z_pass || is_end_via_z_fail) {
        pSampleCounts->ZPass_A = fake_sample_count;
        pSampleCounts->Total_A = fake_sample_count;
-@@ -1455,10 +1955,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
+@@ -1455,10 +1959,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT(RingBuffer* reader,
        reader->AdvanceRead((count - 1) * sizeof(uint32_t));
        return true;
    }
 +#if XE_WET_RUNTIME
-+  Dwg3WriteRegistersFromRing(reader, index, count - 1);
++  FrWriteRegistersFromRing(reader, index, count - 1);
 +#else
    for (uint32_t n = 0; n < count - 1; n++, index++) {
      uint32_t data = reader->ReadAndSwap<uint32_t>();
@@ -4210,12 +4214,12 @@ index ce08d19bd..a0e824f4f 100644
    return true;
  }
  
-@@ -1467,10 +1971,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
+@@ -1467,10 +1975,14 @@ bool CommandProcessor::ExecutePacketType3_SET_CONSTANT2(RingBuffer* reader,
                                                          uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;
 +#if XE_WET_RUNTIME
-+  Dwg3WriteRegistersFromRing(reader, index, count - 1);
++  FrWriteRegistersFromRing(reader, index, count - 1);
 +#else
    for (uint32_t n = 0; n < count - 1; n++, index++) {
      uint32_t data = reader->ReadAndSwap<uint32_t>();
@@ -4225,13 +4229,13 @@ index ce08d19bd..a0e824f4f 100644
    return true;
  }
  
-@@ -1506,11 +2014,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
+@@ -1506,11 +2018,20 @@ bool CommandProcessor::ExecutePacketType3_LOAD_ALU_CONSTANT(RingBuffer* reader,
        return true;
    }
    trace_writer_.WriteMemoryRead(CpuToGpu(address), size_dwords * 4);
 +#if XE_WET_RUNTIME
 +  if (size_dwords) {
-+    Dwg3WriteRegistersBE(index,
++    FrWriteRegistersBE(index,
 +                        reinterpret_cast<const uint32_t*>(
 +                            memory_->TranslatePhysical(address)),
 +                        size_dwords);
@@ -4246,12 +4250,12 @@ index ce08d19bd..a0e824f4f 100644
    return true;
  }
  
-@@ -1518,10 +2035,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
+@@ -1518,10 +2039,14 @@ bool CommandProcessor::ExecutePacketType3_SET_SHADER_CONSTANTS(
      RingBuffer* reader, uint32_t packet, uint32_t count) {
    uint32_t offset_type = reader->ReadAndSwap<uint32_t>();
    uint32_t index = offset_type & 0xFFFF;
 +#if XE_WET_RUNTIME
-+  Dwg3WriteRegistersFromRing(reader, index, count - 1);
++  FrWriteRegistersFromRing(reader, index, count - 1);
 +#else
    for (uint32_t n = 0; n < count - 1; n++, index++) {
      uint32_t data = reader->ReadAndSwap<uint32_t>();
@@ -4262,7 +4266,7 @@ index ce08d19bd..a0e824f4f 100644
  }
  
 diff --git a/src/xenia/gpu/command_processor.h b/src/xenia/gpu/command_processor.h
-index ffc8eeffa..b66ab5154 100644
+index ffc8eeffa..272de1400 100644
 --- a/src/xenia/gpu/command_processor.h
 +++ b/src/xenia/gpu/command_processor.h
 @@ -10,6 +10,7 @@
@@ -4273,7 +4277,7 @@ index ffc8eeffa..b66ab5154 100644
  #include <atomic>
  #include <cstring>
  #include <functional>
-@@ -35,9 +36,104 @@ class ByteStream;
+@@ -35,9 +36,114 @@ class ByteStream;
  
  namespace gpu {
  
@@ -4286,12 +4290,12 @@ index ffc8eeffa..b66ab5154 100644
 +extern void (*dwg3_log_hook)(const char* text);
 +// Real (host) occlusion queries instead of a fixed answer (D3D12).
 +extern int dwg3_real_occlusion;
-+inline void Dwg3GpuProgress() {
++inline void FrGpuProgress() {
 +  if (dwg3_gpu_progress) {
 +    dwg3_gpu_progress();
 +  }
 +}
-+#define DWG3_GPU_PROGRESS() Dwg3GpuProgress()
++#define DWG3_GPU_PROGRESS() FrGpuProgress()
 +#else
 +#define DWG3_GPU_PROGRESS()
 +#endif
@@ -4316,7 +4320,7 @@ index ffc8eeffa..b66ab5154 100644
 +// WET: 16x anisotropic filtering for trilinear-filtered, mipmapped textures
 +// (the world's surfaces; UI, render targets and point-sampled lookups stay).
 +extern std::atomic<bool> dwg3_force_aniso;
-+inline bool Dwg3ForceAniso(const xenos::xe_gpu_texture_fetch_t& fetch,
++inline bool FrForceAniso(const xenos::xe_gpu_texture_fetch_t& fetch,
 +                          xenos::TextureFilter min_filter,
 +                          xenos::TextureFilter mip_filter) {
 +  return dwg3_force_aniso.load(std::memory_order_relaxed) &&
@@ -4325,7 +4329,7 @@ index ffc8eeffa..b66ab5154 100644
 +         min_filter == xenos::TextureFilter::kLinear &&
 +         mip_filter == xenos::TextureFilter::kLinear;
 +}
-+void Dwg3DumpTextures(const RegisterFile& regs, const Memory& memory,
++void FrDumpTextures(const RegisterFile& regs, const Memory& memory,
 +                     const Shader* pixel_shader);
 +// WET: called (on the GPU thread, before the texture cache loads anything for
 +// the draw) for the 2D textures a draw reads whose first bytes changed since
@@ -4337,9 +4341,19 @@ index ffc8eeffa..b66ab5154 100644
 +extern void (*dwg3_texture_seen)(uint32_t, uint8_t*, uint32_t, uint32_t,
 +                                uint32_t, bool, uint32_t, uint32_t, uint32_t,
 +                                uint8_t*, uint32_t, uint32_t);
++// HD replacement of a guest texture (DWG3 button icons). Arguments: format,
++// width, height, tiled, endianness, pitch in blocks, the base level's data.
++// With rgba null: whether to replace it, and the scale (2-8). With rgba: fills
++// it with the RGBA8 base level at that scale (the guest texture enlarged when
++// the replacement no longer matches).
++extern bool (*dwg3_texture_replace)(uint32_t, uint32_t, uint32_t, bool,
++                                    uint32_t, uint32_t, const uint8_t*,
++                                    uint32_t&, std::vector<uint8_t>*);
 +// Set to look at every texture again (an outfit colour changed).
 +extern std::atomic<bool> dwg3_texture_recheck;
-+void Dwg3CheckTextures(const RegisterFile& regs, Memory& memory,
++// Set to load every HD replacement again (the button prompts changed).
++extern std::atomic<bool> dwg3_texture_hd_refresh;
++void FrCheckTextures(const RegisterFile& regs, Memory& memory,
 +                      const Shader* pixel_shader);
 +// WET: film grain strength (1 = the game's own). The final composite pixel
 +// shader (ucode hash dwg3_grain_ps_hash) adds procedural grain scaled by one of
@@ -4356,29 +4370,29 @@ index ffc8eeffa..b66ab5154 100644
 +// width / display width, 1 = off) so they stay 16:9 in the middle of the screen.
 +extern std::atomic<float> dwg3_hud_squeeze;
 +// Called per draw by the backends: the factor for this draw (1 = leave it).
-+float Dwg3HudSqueeze(const Shader* pixel_shader, uint32_t swap_count);
++float FrHudSqueeze(const Shader* pixel_shader, uint32_t swap_count);
 +// WET: the screen-edge frame (vignette / cinematic borders): solid rectangles
 +// (pixel shader dwg3_border_ps_hash) drawn straight after the final composite.
 +// They're never squeezed; with dwg3_hide_borders they're not drawn at all.
 +extern uint64_t dwg3_border_ps_hash;
 +extern std::atomic<bool> dwg3_hide_borders;
 +// True for this draw if it's one of those border rectangles.
-+bool Dwg3IsBorderDraw(const Shader* pixel_shader, uint32_t swap_count);
++bool FrIsBorderDraw(const Shader* pixel_shader, uint32_t swap_count);
 +// Called while WAIT_REG_MEM polls a register (set by the runtime).
 +extern void (*dwg3_register_sync_hook)();
 +// Draw trace helpers shared by the backends.
-+void Dwg3TraceDraw(const RegisterFile& regs, const Memory& memory,
++void FrTraceDraw(const RegisterFile& regs, const Memory& memory,
 +                  const Shader& vertex_shader, const Shader* pixel_shader,
 +                  uint32_t prim_type, uint32_t index_count, bool indexed);
-+void Dwg3TraceSkip(const Shader& vertex_shader, const char* why,
++void FrTraceSkip(const Shader& vertex_shader, const char* why,
 +                  uint32_t index_count);
-+void Dwg3TraceState(const RegisterFile& regs, uint32_t host_vertex_count);
++void FrTraceState(const RegisterFile& regs, uint32_t host_vertex_count);
 +#endif
 +
  struct SwapState {
    // Lock must be held when changing data in this structure.
    std::mutex mutex;
-@@ -71,6 +167,10 @@ class CommandProcessor {
+@@ -71,6 +177,10 @@ class CommandProcessor {
      kNone,
      kFxaa,
      kFxaaExtreme,
@@ -4389,7 +4403,7 @@ index ffc8eeffa..b66ab5154 100644
    };
  
    CommandProcessor(GraphicsSystem* graphics_system,
-@@ -78,6 +178,10 @@ class CommandProcessor {
+@@ -78,6 +188,10 @@ class CommandProcessor {
    virtual ~CommandProcessor();
  
    uint32_t counter() const { return counter_; }
@@ -4400,7 +4414,7 @@ index ffc8eeffa..b66ab5154 100644
    void increment_counter() { counter_++; }
  
    Shader* active_vertex_shader() const { return active_vertex_shader_; }
-@@ -152,6 +256,17 @@ class CommandProcessor {
+@@ -152,6 +266,17 @@ class CommandProcessor {
    virtual void ShutdownContext() = 0;
  
    virtual void WriteRegister(uint32_t index, uint32_t value);
@@ -4408,29 +4422,29 @@ index ffc8eeffa..b66ab5154 100644
 +  // WET: writes count consecutive registers from big-endian guest data (packet
 +  // payloads, constants in memory) - one call instead of one WriteRegister per
 +  // dword, so backends can take the shader constant ranges in bulk.
-+  virtual void Dwg3WriteRegistersBE(uint32_t index, const uint32_t* values_be,
++  virtual void FrWriteRegistersBE(uint32_t index, const uint32_t* values_be,
 +                                   uint32_t count);
 +  // Reads count dwords from the ring buffer and writes them as above.
-+  void Dwg3WriteRegistersFromRing(RingBuffer* reader, uint32_t index,
++  void FrWriteRegistersFromRing(RingBuffer* reader, uint32_t index,
 +                                 uint32_t count);
 +  std::vector<uint32_t> dwg3_packet_scratch_;
 +#endif
  
    const reg::DC_LUT_30_COLOR* gamma_ramp_256_entry_table() const {
      return gamma_ramp_256_entry_table_;
-@@ -200,6 +315,11 @@ class CommandProcessor {
+@@ -200,6 +325,11 @@ class CommandProcessor {
                                            uint32_t count);
    bool ExecutePacketType3_EVENT_WRITE_EXT(RingBuffer* reader, uint32_t packet,
                                            uint32_t count);
 +  // WET: a ZPD event (occlusion query begin, or end with its report at
 +  // report_address); true if the backend handled it.
-+  virtual bool Dwg3OcclusionEvent(bool is_end, uint32_t report_address) {
++  virtual bool FrOcclusionEvent(bool is_end, uint32_t report_address) {
 +    return false;
 +  }
    bool ExecutePacketType3_EVENT_WRITE_ZPD(RingBuffer* reader, uint32_t packet,
                                            uint32_t count);
    bool ExecutePacketType3Draw(RingBuffer* reader, uint32_t packet,
-@@ -270,6 +390,9 @@ class CommandProcessor {
+@@ -270,6 +400,9 @@ class CommandProcessor {
    std::vector<uint32_t> me_bin_;
  
    uint32_t counter_ = 0;
@@ -4441,7 +4455,7 @@ index ffc8eeffa..b66ab5154 100644
    uint32_t primary_buffer_ptr_ = 0;
    uint32_t primary_buffer_size_ = 0;
 diff --git a/src/xenia/gpu/d3d12/d3d12_command_processor.cc b/src/xenia/gpu/d3d12/d3d12_command_processor.cc
-index 0ec70a7d1..a991075e2 100644
+index 0ec70a7d1..659e38b24 100644
 --- a/src/xenia/gpu/d3d12/d3d12_command_processor.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_command_processor.cc
 @@ -8,6 +8,9 @@
@@ -4462,7 +4476,7 @@ index 0ec70a7d1..a991075e2 100644
  #include "xenia/gpu/xenos.h"
  #include "xenia/ui/d3d12/d3d12_presenter.h"
  #include "xenia/ui/d3d12/d3d12_util.h"
-@@ -51,10 +55,41 @@ DEFINE_bool(d3d12_submit_on_primary_buffer_end, true,
+@@ -51,10 +55,42 @@ DEFINE_bool(d3d12_submit_on_primary_buffer_end, true,
              "possible to submit immediately to try to reduce frame latency.",
              "D3D12");
  
@@ -4482,8 +4496,9 @@ index 0ec70a7d1..a991075e2 100644
 +std::atomic<int> dwg3_readback_resolve{0};
 +std::atomic<int> dwg3_brightness{0}, dwg3_contrast{100}, dwg3_gamma{100},
 +    dwg3_saturation{100};
++std::atomic<int> dwg3_screen_filter{0}, dwg3_screen_filter_strength{100};
 +
-+ID3D12PipelineState* D3D12CommandProcessor::Dwg3ColourPipeline(int variant) {
++ID3D12PipelineState* D3D12CommandProcessor::FrColourPipeline(int variant) {
 +  if (!dwg3_colour_pipelines_tried_[variant]) {
 +    dwg3_colour_pipelines_tried_[variant] = true;
 +    std::vector<uint8_t> code = dwg3_colour::Compile(variant);
@@ -4504,7 +4519,7 @@ index 0ec70a7d1..a991075e2 100644
  // Generated with `xb buildshaders`.
  namespace shaders {
  #include "xenia/gpu/shaders/bytecode/d3d12_5_1/apply_gamma_pwl_cs.h"
-@@ -754,6 +789,35 @@ bool D3D12CommandProcessor::SetupContext() {
+@@ -754,6 +790,35 @@ bool D3D12CommandProcessor::SetupContext() {
      return false;
    }
  
@@ -4540,7 +4555,7 @@ index 0ec70a7d1..a991075e2 100644
    // Create the command list and one allocator because it's needed for a command
    // list.
    ID3D12CommandAllocator* command_allocator;
-@@ -1502,6 +1566,20 @@ bool D3D12CommandProcessor::SetupContext() {
+@@ -1502,6 +1567,20 @@ bool D3D12CommandProcessor::SetupContext() {
  void D3D12CommandProcessor::ShutdownContext() {
    AwaitAllQueueOperationsCompletion();
  
@@ -4561,17 +4576,17 @@ index 0ec70a7d1..a991075e2 100644
    ui::d3d12::util::ReleaseAndNull(readback_buffer_);
    readback_buffer_size_ = 0;
  
-@@ -1516,6 +1594,9 @@ void D3D12CommandProcessor::ShutdownContext() {
+@@ -1516,6 +1595,9 @@ void D3D12CommandProcessor::ShutdownContext() {
  
    fxaa_source_texture_submission_ = 0;
    fxaa_source_texture_.Reset();
 +#if XE_WET_RUNTIME
-+  Dwg3SmaaShutdown();
++  FrSmaaShutdown();
 +#endif
  
    fxaa_extreme_pipeline_.Reset();
    fxaa_pipeline_.Reset();
-@@ -1525,6 +1606,12 @@ void D3D12CommandProcessor::ShutdownContext() {
+@@ -1525,6 +1607,12 @@ void D3D12CommandProcessor::ShutdownContext() {
    apply_gamma_pwl_pipeline_.Reset();
    apply_gamma_table_fxaa_luma_pipeline_.Reset();
    apply_gamma_table_pipeline_.Reset();
@@ -4584,12 +4599,12 @@ index 0ec70a7d1..a991075e2 100644
    apply_gamma_root_signature_.Reset();
  
    // Unmapping will be done implicitly by the destruction.
-@@ -1625,6 +1712,64 @@ void D3D12CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
+@@ -1625,6 +1713,64 @@ void D3D12CommandProcessor::WriteRegister(uint32_t index, uint32_t value) {
    }
  }
  
 +#if XE_WET_RUNTIME
-+void D3D12CommandProcessor::Dwg3WriteRegistersBE(uint32_t index,
++void D3D12CommandProcessor::FrWriteRegistersBE(uint32_t index,
 +                                                const uint32_t* values_be,
 +                                                uint32_t count) {
 +  // The bulk of what the title writes is shader constants: store them in one
@@ -4642,24 +4657,24 @@ index 0ec70a7d1..a991075e2 100644
 +    cbuffer_binding_bool_loop_.up_to_date = false;
 +    return;
 +  }
-+  CommandProcessor::Dwg3WriteRegistersBE(index, values_be, count);
++  CommandProcessor::FrWriteRegistersBE(index, values_be, count);
 +}
 +#endif
 +
  void D3D12CommandProcessor::OnGammaRamp256EntryTableValueWritten() {
    gamma_ramp_256_entry_table_up_to_date_ = false;
  }
-@@ -1636,6 +1781,9 @@ void D3D12CommandProcessor::OnGammaRampPWLValueWritten() {
+@@ -1636,6 +1782,9 @@ void D3D12CommandProcessor::OnGammaRampPWLValueWritten() {
  void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
                                        uint32_t frontbuffer_width,
                                        uint32_t frontbuffer_height) {
 +#if XE_WET_RUNTIME
-+  Dwg3GpuScope dwg3_gpu_scope(*this, kWetGpuSwap);
++  FrGpuScope dwg3_gpu_scope(*this, kWetGpuSwap);
 +#endif
    SCOPE_profile_cpu_f("gpu");
  
    ui::Presenter* presenter = graphics_system_->presenter();
-@@ -1648,6 +1796,12 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1648,6 +1797,12 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
      return;
    }
  
@@ -4672,13 +4687,13 @@ index 0ec70a7d1..a991075e2 100644
    // Obtain the actual front buffer size to pass to RefreshGuestOutput,
    // resolution-scaled if it's a resolve destination, or not otherwise.
    D3D12_SHADER_RESOURCE_VIEW_DESC swap_texture_srv_desc;
-@@ -1657,11 +1811,21 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1657,11 +1812,21 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
    if (!swap_texture_resource) {
      return;
    }
 +#if XE_WET_RUNTIME
-+  Dwg3BlackFrameCheck();
-+  Dwg3BlackFrameSample(swap_texture_resource,
++  FrBlackFrameCheck();
++  FrBlackFrameSample(swap_texture_resource,
 +                      D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 +#endif
    D3D12_RESOURCE_DESC swap_texture_desc = swap_texture_resource->GetDesc();
@@ -4694,14 +4709,14 @@ index 0ec70a7d1..a991075e2 100644
        [this, &swap_texture_srv_desc, frontbuffer_format, swap_texture_resource,
         &swap_texture_desc](
            ui::Presenter::GuestOutputRefreshContext& context) -> bool {
-@@ -1671,6 +1835,14 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1671,6 +1836,14 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
          SwapPostEffect swap_post_effect = GetActualSwapPostEffect();
          bool use_fxaa = swap_post_effect == SwapPostEffect::kFxaa ||
                          swap_post_effect == SwapPostEffect::kFxaaExtreme;
 +#if XE_WET_RUNTIME
 +        // SMAA reads the same gamma-applied source texture as FXAA.
 +        bool dwg3_use_smaa = swap_post_effect == SwapPostEffect::kSmaa &&
-+                            Dwg3SmaaInitialize();
++                            FrSmaaInitialize();
 +        if (dwg3_use_smaa) {
 +          use_fxaa = true;
 +        }
@@ -4709,7 +4724,7 @@ index 0ec70a7d1..a991075e2 100644
          if (use_fxaa) {
            // Make sure the texture of the correct size is available for FXAA.
            if (fxaa_source_texture_) {
-@@ -1850,6 +2022,17 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1850,6 +2023,27 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
          ApplyGammaConstants apply_gamma_constants;
          apply_gamma_constants.size[0] = uint32_t(swap_texture_desc.Width);
          apply_gamma_constants.size[1] = uint32_t(swap_texture_desc.Height);
@@ -4723,17 +4738,27 @@ index 0ec70a7d1..a991075e2 100644
 +            float(std::max(10, dwg3_gamma.load(std::memory_order_relaxed)));
 +        apply_gamma_constants.saturation =
 +            float(dwg3_saturation.load(std::memory_order_relaxed)) / 100.0f;
++        apply_gamma_constants.filter = uint32_t(std::clamp(
++            dwg3_screen_filter.load(std::memory_order_relaxed), 0, 9));
++        static uint32_t dwg3_filter_frame = 0;
++        apply_gamma_constants.frame = dwg3_filter_frame++;
++        apply_gamma_constants.filter_strength =
++            float(std::clamp(
++                dwg3_screen_filter_strength.load(std::memory_order_relaxed), 0,
++                100)) /
++            100.0f;
++        apply_gamma_constants.pad = 0;
 +#endif
          deferred_command_list_.D3DSetComputeRoot32BitConstants(
              UINT(ApplyGammaRootParameter::kConstants),
              sizeof(apply_gamma_constants) / sizeof(uint32_t),
-@@ -1873,6 +2056,14 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1873,6 +2067,14 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
                use_fxaa ? apply_gamma_table_fxaa_luma_pipeline_.Get()
                         : apply_gamma_table_pipeline_.Get();
          }
 +#if XE_WET_RUNTIME
-+        if (Dwg3ColourAdjusted()) {
-+          if (ID3D12PipelineState* adjusted = Dwg3ColourPipeline(
++        if (FrColourAdjusted()) {
++          if (ID3D12PipelineState* adjusted = FrColourPipeline(
 +                  (use_pwl_gamma_ramp ? 2 : 0) | (use_fxaa ? 1 : 0))) {
 +            apply_gamma_pipeline = adjusted;
 +          }
@@ -4742,14 +4767,14 @@ index 0ec70a7d1..a991075e2 100644
          SetExternalPipeline(apply_gamma_pipeline);
          SubmitBarriers();
          uint32_t group_count_x = (uint32_t(swap_texture_desc.Width) + 15) / 16;
-@@ -1916,6 +2107,20 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
+@@ -1916,6 +2118,20 @@ void D3D12CommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
                  D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
              // From now on, even in case of failure, guest_output_resource must
              // be transitioned back to kGuestOutputInternalState!
 +#if XE_WET_RUNTIME
 +            // (If SMAA can't run this frame, FXAA below draws it instead.)
 +            if (dwg3_use_smaa &&
-+                Dwg3SmaaApply(fxaa_source_texture_.Get(), guest_output_resource,
++                FrSmaaApply(fxaa_source_texture_.Get(), guest_output_resource,
 +                             uint32_t(swap_texture_desc.Width),
 +                             uint32_t(swap_texture_desc.Height))) {
 +              PushTransitionBarrier(
@@ -4763,7 +4788,7 @@ index 0ec70a7d1..a991075e2 100644
              deferred_command_list_.D3DSetComputeRootSignature(
                  fxaa_root_signature_.Get());
              FxaaConstants fxaa_constants;
-@@ -1996,6 +2201,178 @@ Shader* D3D12CommandProcessor::LoadShader(xenos::ShaderType shader_type,
+@@ -1996,6 +2212,178 @@ Shader* D3D12CommandProcessor::LoadShader(xenos::ShaderType shader_type,
    return pipeline_cache_->LoadShader(shader_type, host_address, dword_count);
  }
  
@@ -4781,7 +4806,7 @@ index 0ec70a7d1..a991075e2 100644
 +const bool D3D12CommandProcessor::dwg3_work_logging_ =
 +    std::getenv("DWG3_GPU_WORK_LOG") != nullptr;
 +
-+const char* D3D12CommandProcessor::Dwg3Redirect4xFillBlocker(
++const char* D3D12CommandProcessor::FrRedirect4xFillBlocker(
 +    const D3D12Shader& vertex_shader, const D3D12Shader* pixel_shader,
 +    uint32_t index_count) const {
 +  const RegisterFile& regs = *register_file_;
@@ -4830,7 +4855,7 @@ index 0ec70a7d1..a991075e2 100644
 +    bool any_target = false;
 +    if (depth_control.z_enable || depth_control.stencil_enable) {
 +      any_target = true;
-+      if (render_target_cache_->Dwg3IsTileOwnedBy4x(
++      if (render_target_cache_->FrIsTileOwnedBy4x(
 +              regs.Get<reg::RB_DEPTH_INFO>().depth_base)) {
 +        return "4x render target already holds the depth buffer";
 +      }
@@ -4847,7 +4872,7 @@ index 0ec70a7d1..a991075e2 100644
 +      any_target = true;
 +      reg::RB_COLOR_INFO color_info;
 +      color_info.value = regs[color_info_regs[i]];
-+      if (render_target_cache_->Dwg3IsTileOwnedBy4x(color_info.color_base)) {
++      if (render_target_cache_->FrIsTileOwnedBy4x(color_info.color_base)) {
 +        return "4x render target already holds the colour buffer";
 +      }
 +    }
@@ -4863,7 +4888,7 @@ index 0ec70a7d1..a991075e2 100644
 +  return nullptr;
 +}
 +
-+void D3D12CommandProcessor::Dwg3Redirect4xFill(uint32_t* index_out,
++void D3D12CommandProcessor::FrRedirect4xFill(uint32_t* index_out,
 +                                              uint32_t* value_out,
 +                                              uint32_t& count_out) {
 +  RegisterFile& regs = *register_file_;
@@ -4942,27 +4967,27 @@ index 0ec70a7d1..a991075e2 100644
  bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
                                        uint32_t index_count,
                                        IndexBufferInfo* index_buffer_info,
-@@ -2052,6 +2429,10 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
+@@ -2052,6 +2440,10 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
      // cache.
      if (!memexport_used_vertex) {
        // This draw has no effect.
 +#if XE_WET_RUNTIME
 +      if (dwg3_draw_trace_frames > 0)
-+        Dwg3TraceSkip(*vertex_shader, "no rasterization", index_count);
++        FrTraceSkip(*vertex_shader, "no rasterization", index_count);
 +#endif
        return true;
      }
    }
-@@ -2070,8 +2451,96 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
+@@ -2070,8 +2462,96 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
    }
    if (!primitive_processing_result.host_draw_vertex_count) {
      // Nothing to draw.
 +#if XE_WET_RUNTIME
 +    if (dwg3_draw_trace_frames > 0)
-+      Dwg3TraceSkip(*vertex_shader, "no host vertices", index_count);
++      FrTraceSkip(*vertex_shader, "no host vertices", index_count);
 +#endif
-+    return true;
-+  }
+     return true;
+   }
 +#if XE_WET_RUNTIME
 +  {
 +    uint64_t dwg3_key = pixel_shader ? pixel_shader->ucode_data_hash()
@@ -4976,23 +5001,23 @@ index 0ec70a7d1..a991075e2 100644
 +    }
 +  }
 +  if (dwg3_draw_trace_frames > 0)
-+    Dwg3TraceDraw(regs, *memory_, *vertex_shader, pixel_shader,
++    FrTraceDraw(regs, *memory_, *vertex_shader, pixel_shader,
 +                 uint32_t(primitive_type), index_count,
 +                 index_buffer_info != nullptr);
 +  if (dwg3_texture_dump_frames > 0)
-+    Dwg3DumpTextures(regs, *memory_, pixel_shader);
-+  Dwg3CheckTextures(regs, *memory_, pixel_shader);
++    FrDumpTextures(regs, *memory_, pixel_shader);
++  FrCheckTextures(regs, *memory_, pixel_shader);
 +  // Screen-edge frame (vignette / cinematic borders) switched off.
-+  if (Dwg3IsBorderDraw(pixel_shader, dwg3_swap_count()) &&
++  if (FrIsBorderDraw(pixel_shader, dwg3_swap_count()) &&
 +      dwg3_hide_borders.load(std::memory_order_relaxed)) {
-     return true;
-   }
++    return true;
++  }
 +  // Film grain: scale the grain constant for this draw only (restored after,
 +  // through WriteRegister so the constant buffers see both changes).
-+  struct Dwg3ConstantRestore {
++  struct FrConstantRestore {
 +    D3D12CommandProcessor* processor = nullptr;
 +    uint32_t reg = 0, value = 0;
-+    ~Dwg3ConstantRestore() {
++    ~FrConstantRestore() {
 +      if (processor) {
 +        processor->WriteRegister(reg, value);
 +      }
@@ -5014,13 +5039,13 @@ index 0ec70a7d1..a991075e2 100644
 +      WriteRegister(reg, scaled);
 +    }
 +  }
-+  // 4x MSAA fill redirected to 1x (see Dwg3Redirect4xFill): the registers are
++  // 4x MSAA fill redirected to 1x (see FrRedirect4xFill): the registers are
 +  // put back when the draw is done.
-+  struct Dwg3RegistersRestore {
++  struct FrRegistersRestore {
 +    RegisterFile* regs = nullptr;
 +    uint32_t count = 0;
 +    uint32_t index[16], value[16];
-+    ~Dwg3RegistersRestore() {
++    ~FrRegistersRestore() {
 +      for (uint32_t i = 0; i < count; ++i) {
 +        regs->values[index[i]] = value[i];
 +      }
@@ -5030,13 +5055,13 @@ index 0ec70a7d1..a991075e2 100644
 +      regs.Get<reg::RB_SURFACE_INFO>().msaa_samples ==
 +          xenos::MsaaSamples::k4X) {
 +    const char* blocker =
-+        Dwg3Redirect4xFillBlocker(*vertex_shader, pixel_shader, index_count);
++        FrRedirect4xFillBlocker(*vertex_shader, pixel_shader, index_count);
 +    if (!blocker) {
 +      dwg3_redirect_restore.regs = register_file_;
-+      Dwg3Redirect4xFill(dwg3_redirect_restore.index, dwg3_redirect_restore.value,
++      FrRedirect4xFill(dwg3_redirect_restore.index, dwg3_redirect_restore.value,
 +                        dwg3_redirect_restore.count);
-+    } else if (Dwg3WorkLogging()) {
-+      Dwg3NoteWork(4,
++    } else if (FrWorkLogging()) {
++      FrNoteWork(4,
 +                  fmt::format("{} (primitive {}, {} vertices, VTE {:03X}, "
 +                              "pixel shader {:016X})",
 +                              blocker, uint32_t(primitive_type), index_count,
@@ -5050,17 +5075,17 @@ index 0ec70a7d1..a991075e2 100644
  
    reg::RB_DEPTHCONTROL normalized_depth_control =
        draw_util::GetNormalizedDepthControl(regs);
-@@ -2104,6 +2573,41 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
+@@ -2104,6 +2584,41 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
                                      normalized_color_mask, *vertex_shader)) {
      return false;
    }
 +#if XE_WET_RUNTIME
-+  if (is_rasterization_done && Dwg3WorkLogging()) {
++  if (is_rasterization_done && FrWorkLogging()) {
 +    auto surface_info = regs.Get<reg::RB_SURFACE_INFO>();
 +    auto depth_info = regs.Get<reg::RB_DEPTH_INFO>();
 +    bool depth_used = normalized_depth_control.z_enable ||
 +                      normalized_depth_control.stencil_enable;
-+    Dwg3NoteWork(
++    FrNoteWork(
 +        3,
 +        fmt::format(
 +            "{}x pitch {}, depth {}{}, colour mask {:04X} (rt0 @{})",
@@ -5077,7 +5102,7 @@ index 0ec70a7d1..a991075e2 100644
 +                                 : "test")
 +                          : "off",
 +                      normalized_depth_control.stencil_enable
-+                          ? (Dwg3StencilWrites(regs, normalized_depth_control)
++                          ? (FrStencilWrites(regs, normalized_depth_control)
 +                                 ? " stencil writes"
 +                                 : " stencil test")
 +                          : "")
@@ -5092,12 +5117,12 @@ index 0ec70a7d1..a991075e2 100644
  
    // Create the pipeline (for this, need the actually used render target formats
    // from the render target cache), translating the shaders - doing this now to
-@@ -2169,6 +2673,13 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
+@@ -2169,6 +2684,13 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
            render_target_cache_->depth_float24_convert_in_pixel_shader(),
        host_render_targets_used, pixel_shader && pixel_shader->writes_depth(),
        viewport_info);
 +#if XE_WET_RUNTIME
-+  if (float squeeze = Dwg3HudSqueeze(pixel_shader, dwg3_swap_count());
++  if (float squeeze = FrHudSqueeze(pixel_shader, dwg3_swap_count());
 +      squeeze != 1.0f) {
 +    viewport_info.ndc_scale[0] *= squeeze;
 +    viewport_info.ndc_offset[0] *= squeeze;
@@ -5106,19 +5131,36 @@ index 0ec70a7d1..a991075e2 100644
    draw_util::Scissor scissor;
    draw_util::GetScissor(regs, scissor);
    scissor.offset[0] *= draw_resolution_scale_x;
-@@ -2467,6 +2978,11 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
+@@ -2467,6 +2989,11 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
      }
    }
  
 +#if XE_WET_RUNTIME
 +  if (dwg3_draw_trace_frames > 0)
-+    Dwg3TraceState(regs, primitive_processing_result.host_draw_vertex_count);
++    FrTraceState(regs, primitive_processing_result.host_draw_vertex_count);
 +#endif
 +
    return true;
  }
  
-@@ -2500,10 +3016,101 @@ bool D3D12CommandProcessor::IssueCopy() {
+@@ -2492,6 +3019,16 @@ void D3D12CommandProcessor::InitializeTrace() {
+   }
+ }
+ 
++#if XE_WET_RUNTIME
++// DWG3_DUMP_RESOLVES=<folder>: with a draw trace, save what every resolve wrote
++// (at 1x, as it lies in guest memory) for comparing runs.
++static bool dwg3_resolve_dump_only = false;
++static const char* FrResolveDumpDir() {
++  static const char* dir = std::getenv("DWG3_DUMP_RESOLVES");
++  return dir && *dir ? dir : nullptr;
++}
++#endif
++
+ bool D3D12CommandProcessor::IssueCopy() {
+ #if XE_GPU_FINE_GRAINED_DRAW_SCOPES
+   SCOPE_profile_cpu_f("gpu");
+@@ -2500,10 +3037,108 @@ bool D3D12CommandProcessor::IssueCopy() {
      return false;
    }
    uint32_t written_address, written_length;
@@ -5186,7 +5228,7 @@ index 0ec70a7d1..a991075e2 100644
 +  // before a readback window opens.
 +  bool dwg3_recurring = false;
 +  if (written_length) {
-+    Dwg3ResolveStreak& streak =
++    FrResolveStreak& streak =
 +        dwg3_resolve_streaks_[(uint64_t(written_address) << 32) |
 +                             written_length];
 +    if (streak.last_frame + 1 == frame_current_) {
@@ -5205,9 +5247,16 @@ index 0ec70a7d1..a991075e2 100644
 +      }
 +    }
 +  }
++  if (written_length && dwg3_draw_trace_frames > 0 && FrResolveDumpDir()) {
++    // Diagnostics: what this resolve wrote, saved beside the draw trace.
++    dwg3_resolve_dump_only = true;
++    FrReadbackResolve(written_address, written_length, dwg3_copy_dest_info,
++                       dwg3_scaled);
++    dwg3_resolve_dump_only = false;
++  }
 +  if (written_length && !dwg3_recurring &&
 +      dwg3_readback_resolve.load(std::memory_order_relaxed)) {
-+    Dwg3ReadbackResolve(written_address, written_length, dwg3_copy_dest_info,
++    FrReadbackResolve(written_address, written_length, dwg3_copy_dest_info,
 +                       dwg3_scaled);
 +    return true;
 +  }
@@ -5220,7 +5269,7 @@ index 0ec70a7d1..a991075e2 100644
    if (cvars::d3d12_readback_resolve &&
        !texture_cache_->IsDrawResolutionScaled() && written_length) {
      // Read the resolved data on the CPU.
-@@ -2663,6 +3270,21 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+@@ -2663,6 +3298,21 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
        }
        frame_completed_ = frame;
      }
@@ -5229,42 +5278,42 @@ index 0ec70a7d1..a991075e2 100644
 +    // above): take its timings, then record this frame's into it.
 +    if (dwg3_ts_heap_) {
 +      dwg3_ts_slot_ = uint32_t(frame_current_ % kQueueFrames);
-+      Dwg3TsReadSlot(dwg3_ts_slot_);
++      FrTsReadSlot(dwg3_ts_slot_);
 +      dwg3_ts_count_[dwg3_ts_slot_] = 0;
 +      dwg3_ts_submission_first_ = 0;
 +      dwg3_ts_frame_ = true;
 +      dwg3_gpu_cat_ = kWetGpuDraw;
 +      if (submission_open_) {
-+        Dwg3TsMark(dwg3_gpu_cat_);
++        FrTsMark(dwg3_gpu_cat_);
 +      }
 +    }
 +#endif
    }
  
    if (!submission_open_) {
-@@ -2672,6 +3294,12 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+@@ -2672,6 +3322,12 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
      // end of the submission (when async pipeline creation requests are
      // fulfilled).
      deferred_command_list_.Reset();
 +#if XE_WET_RUNTIME
 +    if (dwg3_ts_frame_) {
 +      dwg3_ts_submission_first_ = dwg3_ts_count_[dwg3_ts_slot_];
-+      Dwg3TsMark(dwg3_gpu_cat_);
++      FrTsMark(dwg3_gpu_cat_);
 +    }
 +#endif
  
      // Reset cached state of the command list.
      ff_viewport_update_needed_ = true;
-@@ -2790,6 +3418,24 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+@@ -2790,6 +3446,24 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
      // destroyed between frames.
      SubmitBarriers();
  
 +#if XE_WET_RUNTIME
-+    Dwg3OcclusionCloseOpen();
++    FrOcclusionCloseOpen();
 +    if (dwg3_ts_frame_) {
 +      // End of this submission's GPU work; until the next one starts the GPU
 +      // is idle or presenting.
-+      Dwg3TsMark(kWetGpuGap);
++      FrTsMark(kWetGpuGap);
 +      uint32_t ts_count = dwg3_ts_count_[dwg3_ts_slot_];
 +      if (ts_count > dwg3_ts_submission_first_) {
 +        uint32_t ts_base = dwg3_ts_slot_ * kWetTsPerFrame;
@@ -5280,14 +5329,14 @@ index 0ec70a7d1..a991075e2 100644
      // TODO(Triang3l): Error checking.
  
      ID3D12CommandQueue* direct_queue = provider.GetDirectQueue();
-@@ -2840,6 +3486,25 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+@@ -2840,6 +3514,25 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
        pix_capturing_ = false;
      }
      frame_open_ = false;
 +#if XE_WET_RUNTIME
 +    dwg3_ts_frame_ = false;
 +    if (dwg3_trace_frame_) {
-+      Dwg3TraceFlushDraws();
++      FrTraceFlushDraws();
 +      XELOGW("DS GPU work, one frame in order:");
 +      for (const std::string& line : dwg3_trace_) {
 +        XELOGW("    {}", line);
@@ -5296,40 +5345,40 @@ index 0ec70a7d1..a991075e2 100644
 +      dwg3_trace_frame_ = false;
 +    }
 +    if (++dwg3_work_frames_ >= 600) {
-+      if (Dwg3WorkLogging()) {
-+        Dwg3LogWork();
++      if (FrWorkLogging()) {
++        FrLogWork();
 +      }
 +      dwg3_work_frames_ = 0;
 +    }
-+    dwg3_trace_frame_ = Dwg3WorkLogging() && dwg3_work_frames_ == 300;
++    dwg3_trace_frame_ = FrWorkLogging() && dwg3_work_frames_ == 300;
 +#endif
      // Submission already closed now, so minus 1.
      closed_frame_submissions_[(frame_current_++) % kQueueFrames] =
          GetCurrentSubmission() - 1;
-@@ -2882,6 +3547,145 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
+@@ -2882,6 +3575,145 @@ bool D3D12CommandProcessor::EndSubmission(bool is_swap) {
    return true;
  }
  
 +#if XE_WET_RUNTIME
-+uint8_t D3D12CommandProcessor::Dwg3GpuBegin(uint8_t cat) {
++uint8_t D3D12CommandProcessor::FrGpuBegin(uint8_t cat) {
 +  uint8_t prev = dwg3_gpu_cat_;
 +  if (cat != prev) {
 +    dwg3_gpu_cat_ = cat;
-+    Dwg3TsMark(cat);
++    FrTsMark(cat);
 +  }
 +  return prev;
 +}
 +
-+void D3D12CommandProcessor::Dwg3NoteWork(int kind, const std::string& what,
++void D3D12CommandProcessor::FrNoteWork(int kind, const std::string& what,
 +                                        uint64_t amount) {
-+  Dwg3Work& work = dwg3_work_[kind][what];
++  FrWork& work = dwg3_work_[kind][what];
 +  ++work.count;
 +  work.amount += amount;
 +  if (dwg3_trace_frame_ && dwg3_trace_.size() < 400) {
 +    if (kind == 3 && what == dwg3_trace_last_draw_) {
 +      ++dwg3_trace_draw_run_;
 +    } else {
-+      Dwg3TraceFlushDraws();
++      FrTraceFlushDraws();
 +      if (kind == 3) {
 +        dwg3_trace_last_draw_ = what;
 +        dwg3_trace_draw_run_ = 1;
@@ -5343,7 +5392,7 @@ index 0ec70a7d1..a991075e2 100644
 +  }
 +}
 +
-+void D3D12CommandProcessor::Dwg3TraceFlushDraws() {
++void D3D12CommandProcessor::FrTraceFlushDraws() {
 +  if (dwg3_trace_draw_run_) {
 +    dwg3_trace_.push_back(fmt::format("{} draws: {}", dwg3_trace_draw_run_,
 +                                     dwg3_trace_last_draw_));
@@ -5352,14 +5401,14 @@ index 0ec70a7d1..a991075e2 100644
 +  dwg3_trace_last_draw_.clear();
 +}
 +
-+void D3D12CommandProcessor::Dwg3LogWork() {
++void D3D12CommandProcessor::FrLogWork() {
 +  static const char* const kKinds[] = {
 +      "render target copies (EDRAM tiles; a 1280x720 32bpp target is 720)",
 +      "resolves (pixels)", "texture loads", "draws by render target setup",
 +      "4x draws not drawn at 1x"};
 +  double frames = double(dwg3_work_frames_);
 +  for (int kind = 0; kind < 5; ++kind) {
-+    std::vector<std::pair<std::string, Dwg3Work>> sorted(dwg3_work_[kind].begin(),
++    std::vector<std::pair<std::string, FrWork>> sorted(dwg3_work_[kind].begin(),
 +                                                        dwg3_work_[kind].end());
 +    uint64_t count = 0, amount = 0;
 +    for (const auto& e : sorted) {
@@ -5396,7 +5445,7 @@ index 0ec70a7d1..a991075e2 100644
 +  dwg3_work_frames_ = 0;
 +}
 +
-+void D3D12CommandProcessor::Dwg3TsMark(uint8_t label) {
++void D3D12CommandProcessor::FrTsMark(uint8_t label) {
 +  if (!dwg3_ts_frame_ || !submission_open_) {
 +    return;
 +  }
@@ -5409,7 +5458,7 @@ index 0ec70a7d1..a991075e2 100644
 +  dwg3_ts_label_[dwg3_ts_slot_][count++] = label;
 +}
 +
-+void D3D12CommandProcessor::Dwg3TsReadSlot(uint32_t slot) {
++void D3D12CommandProcessor::FrTsReadSlot(uint32_t slot) {
 +  uint32_t count = dwg3_ts_count_[slot];
 +  if (count < 2) {
 +    return;
@@ -5452,21 +5501,52 @@ index 0ec70a7d1..a991075e2 100644
  bool D3D12CommandProcessor::CanEndSubmissionImmediately() const {
    return !submission_open_ || !pipeline_cache_->IsCreatingPipelines();
  }
-@@ -4311,6 +5115,175 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+@@ -3227,6 +4059,29 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+         point_screen_diameter_to_ndc_radius_x;
+     system_constants_.point_screen_diameter_to_ndc_radius[1] =
+         point_screen_diameter_to_ndc_radius_y;
++  } else if ((draw_resolution_scale_x > 1 || draw_resolution_scale_y > 1) &&
++             (vgt_draw_initiator.prim_type == xenos::PrimitiveType::kLineList ||
++              vgt_draw_initiator.prim_type ==
++                  xenos::PrimitiveType::kLineStrip ||
++              vgt_draw_initiator.prim_type ==
++                  xenos::PrimitiveType::kLineLoop)) {
++    // Line thickness in guest pixels for PipelineGeometryShader::kLineList
++    // (half of it is in the register, 12.4 like the point size), at least 1.
++    float line_width = std::max(
++        float(regs[XE_GPU_REG_PA_SU_LINE_CNTL] & 0xFFFF) * (2.0f / 16.0f),
++        1.0f);
++    float line_to_ndc[2] = {
++        float(draw_resolution_scale_x) /
++            std::max(viewport_info.xy_extent[0], uint32_t(1)),
++        float(draw_resolution_scale_y) /
++            std::max(viewport_info.xy_extent[1], uint32_t(1))};
++    for (uint32_t i = 0; i < 2; ++i) {
++      dirty |= system_constants_.point_constant_diameter[i] != line_width;
++      dirty |= system_constants_.point_screen_diameter_to_ndc_radius[i] !=
++               line_to_ndc[i];
++      system_constants_.point_constant_diameter[i] = line_width;
++      system_constants_.point_screen_diameter_to_ndc_radius[i] = line_to_ndc[i];
++    }
+   }
+ 
+   // Texture signedness / gamma.
+@@ -4311,6 +5166,190 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
    return true;
  }
  
 +#if XE_WET_RUNTIME
-+void D3D12CommandProcessor::Dwg3ReadbackResolve(
++void D3D12CommandProcessor::FrReadbackResolve(
 +    uint32_t written_address, uint32_t written_length,
 +    reg::RB_COPY_DEST_INFO copy_dest_info, bool is_scaled) {
++  const bool dump_only = dwg3_resolve_dump_only;
 +  // Never the front buffers: the CPU doesn't read them, and the copy left a
 +  // loading screen in guest memory that flashed up whenever a frame was
 +  // shown from memory.
 +  for (uint32_t fb = 0; fb < 2; ++fb) {
 +    uint32_t fb_first = dwg3_front_buffer_first[fb].load(std::memory_order_relaxed);
 +    uint32_t fb_last = dwg3_front_buffer_last[fb].load(std::memory_order_relaxed);
-+    if (fb_last && written_address <= fb_last &&
++    if (!dump_only && fb_last && written_address <= fb_last &&
 +        written_address + written_length - 1 >= fb_first) {
 +      return;
 +    }
@@ -5499,9 +5579,9 @@ index 0ec70a7d1..a991075e2 100644
 +    uint64_t scaled_start = uint64_t(written_address) * scale_area;
 +    uint64_t scaled_length = uint64_t(readback_length) * scale_area;
 +    uint64_t range_start =
-+        texture_cache_->Dwg3CurrentScaledResolveRangeStartScaled();
++        texture_cache_->FrCurrentScaledResolveRangeStartScaled();
 +    uint64_t range_length =
-+        texture_cache_->Dwg3CurrentScaledResolveRangeLengthScaled();
++        texture_cache_->FrCurrentScaledResolveRangeLengthScaled();
 +    if (!range_length || scaled_start < range_start ||
 +        scaled_start + scaled_length > range_start + range_length) {
 +      return;
@@ -5609,6 +5689,20 @@ index 0ec70a7d1..a991075e2 100644
 +  D3D12_RANGE read_range = {0, readback_length};
 +  void* mapping;
 +  if (SUCCEEDED(readback_buffer->Map(0, &read_range, &mapping))) {
++    if (dump_only) {
++      static uint32_t dump_index = 0;
++      std::string path = fmt::format(
++          "{}/r{:03}_{:08X}_{:X}_f{}.bin", FrResolveDumpDir(), dump_index++,
++          written_address, readback_length,
++          uint32_t(copy_dest_info.copy_dest_format));
++      if (FILE* file = std::fopen(path.c_str(), "wb")) {
++        std::fwrite(mapping, 1, readback_length, file);
++        std::fclose(file);
++      }
++      D3D12_RANGE no_write = {};
++      readback_buffer->Unmap(0, &no_write);
++      return;
++    }
 +    std::memcpy(memory_->TranslatePhysical(written_address), mapping,
 +                readback_length);
 +    D3D12_RANGE write_range = {};
@@ -5628,12 +5722,12 @@ index 0ec70a7d1..a991075e2 100644
  ID3D12Resource* D3D12CommandProcessor::RequestReadbackBuffer(uint32_t size) {
    if (size == 0) {
      return nullptr;
-@@ -4359,6 +5332,615 @@ void D3D12CommandProcessor::WriteGammaRampSRV(
+@@ -4359,6 +5398,615 @@ void D3D12CommandProcessor::WriteGammaRampSRV(
    device->CreateShaderResourceView(gamma_ramp_buffer_.Get(), &desc, handle);
  }
  
 +#if XE_WET_RUNTIME
-+bool D3D12CommandProcessor::Dwg3SmaaInitialize() {
++bool D3D12CommandProcessor::FrSmaaInitialize() {
 +  if (dwg3_smaa_tried_) {
 +    return dwg3_smaa_ready_;
 +  }
@@ -5778,7 +5872,7 @@ index 0ec70a7d1..a991075e2 100644
 +  return true;
 +}
 +
-+void D3D12CommandProcessor::Dwg3BlackFrameSample(ID3D12Resource* front,
++void D3D12CommandProcessor::FrBlackFrameSample(ID3D12Resource* front,
 +                                                D3D12_RESOURCE_STATES state) {
 +  static const bool enabled = !std::getenv("DWG3_NO_BLACK_DETECT");
 +  if (!enabled) {
@@ -5828,7 +5922,7 @@ index 0ec70a7d1..a991075e2 100644
 +    return;
 +  }
 +  uint32_t slot_index = uint32_t(dwg3_black_swap_ % kWetBlackSlots);
-+  Dwg3BlackSlot& slot = dwg3_black_slots_[slot_index];
++  FrBlackSlot& slot = dwg3_black_slots_[slot_index];
 +  if (slot.pending) {
 +    return;  // The GPU is that far behind - skip this frame.
 +  }
@@ -5861,14 +5955,14 @@ index 0ec70a7d1..a991075e2 100644
 +                  std::chrono::steady_clock::now().time_since_epoch())
 +                  .count();
 +  slot.info = texture_cache_->dwg3_swap_info;
-+  slot.scene_fallbacks = texture_cache_->Dwg3ScaledFallbacks();
-+  slot.key_drops = texture_cache_->Dwg3ScaledKeyDrops();
++  slot.scene_fallbacks = texture_cache_->FrScaledFallbacks();
++  slot.key_drops = texture_cache_->FrScaledKeyDrops();
 +  slot.format = kind;
 +  slot.pending = true;
 +  ++dwg3_black_swap_;
 +}
 +
-+void D3D12CommandProcessor::Dwg3BlackFrameCheck() {
++void D3D12CommandProcessor::FrBlackFrameCheck() {
 +  if (!dwg3_black_readback_) {
 +    return;
 +  }
@@ -5876,7 +5970,7 @@ index 0ec70a7d1..a991075e2 100644
 +  static uint32_t prev_fallbacks = 0, prev_drops = 0;
 +  while (dwg3_black_checked_ < dwg3_black_swap_) {
 +    uint32_t slot_index = uint32_t(dwg3_black_checked_ % kWetBlackSlots);
-+    Dwg3BlackSlot& slot = dwg3_black_slots_[slot_index];
++    FrBlackSlot& slot = dwg3_black_slots_[slot_index];
 +    if (!slot.pending || slot.submission > completed) {
 +      break;
 +    }
@@ -5936,7 +6030,7 @@ index 0ec70a7d1..a991075e2 100644
 +    if (dwg3_black_run_ && dwg3_black_run_ <= 4 && dwg3_black_bright_before_) {
 +      uint32_t n = ++dwg3_black_flashes_;
 +      if (n <= 200 || (n & (n - 1)) == 0) {
-+        const Dwg3BlackSlot& d = dwg3_black_first_dark_;
++        const FrBlackSlot& d = dwg3_black_first_dark_;
 +        double ago =
 +            std::chrono::duration<double>(
 +                std::chrono::steady_clock::now().time_since_epoch())
@@ -5965,7 +6059,7 @@ index 0ec70a7d1..a991075e2 100644
 +  }
 +}
 +
-+void D3D12CommandProcessor::Dwg3SmaaShutdown() {
++void D3D12CommandProcessor::FrSmaaShutdown() {
 +  for (auto& pipeline : dwg3_smaa_pipelines_) {
 +    pipeline.Reset();
 +  }
@@ -5981,7 +6075,7 @@ index 0ec70a7d1..a991075e2 100644
 +  dwg3_smaa_luts_uploaded_ = false;
 +}
 +
-+bool D3D12CommandProcessor::Dwg3SmaaApply(ID3D12Resource* source,
++bool D3D12CommandProcessor::FrSmaaApply(ID3D12Resource* source,
 +                                         ID3D12Resource* dest, uint32_t width,
 +                                         uint32_t height) {
 +  const ui::d3d12::D3D12Provider& provider = GetD3D12Provider();
@@ -6126,7 +6220,7 @@ index 0ec70a7d1..a991075e2 100644
 +namespace gpu {
 +namespace d3d12 {
 +
-+void D3D12CommandProcessor::Dwg3OcclusionCloseOpen() {
++void D3D12CommandProcessor::FrOcclusionCloseOpen() {
 +  // A query can't stay open across command lists: one begun in this
 +  // submission and not ended yet is ended here, and its count dropped.
 +  if (dwg3_oq_open_ >= 0 && dwg3_oq_heap_) {
@@ -6135,13 +6229,13 @@ index 0ec70a7d1..a991075e2 100644
 +  dwg3_oq_open_ = -1;
 +}
 +
-+void D3D12CommandProcessor::Dwg3OcclusionPump() {
++void D3D12CommandProcessor::FrOcclusionPump() {
 +  uint64_t completed = GetCompletedSubmission();
 +  uint32_t scale = render_target_cache_->draw_resolution_scale_x() *
 +                   render_target_cache_->draw_resolution_scale_y();
 +  while (!dwg3_oq_pending_.empty() &&
 +         dwg3_oq_pending_.front().submission <= completed) {
-+    const Dwg3OqPending& p = dwg3_oq_pending_.front();
++    const FrOqPending& p = dwg3_oq_pending_.front();
 +    uint64_t samples = dwg3_oq_mapping_[p.slot];
 +    if (scale > 1 && samples) {
 +      samples = std::max<uint64_t>(1, (samples + scale / 2) / scale);
@@ -6151,7 +6245,7 @@ index 0ec70a7d1..a991075e2 100644
 +  }
 +}
 +
-+bool D3D12CommandProcessor::Dwg3OcclusionEvent(bool is_end,
++bool D3D12CommandProcessor::FrOcclusionEvent(bool is_end,
 +                                              uint32_t report_address) {
 +  if (dwg3_oq_failed_ ||
 +      render_target_cache_->GetPath() !=
@@ -6189,7 +6283,7 @@ index 0ec70a7d1..a991075e2 100644
 +  if (!BeginSubmission(true)) {
 +    return false;
 +  }
-+  Dwg3OcclusionPump();
++  FrOcclusionPump();
 +  if (!is_end) {
 +    if (dwg3_oq_open_ >= 0) {
 +      // Begun twice: the first one is dropped.
@@ -6245,7 +6339,7 @@ index 0ec70a7d1..a991075e2 100644
  }  // namespace xe
 +#endif
 diff --git a/src/xenia/gpu/d3d12/d3d12_command_processor.h b/src/xenia/gpu/d3d12/d3d12_command_processor.h
-index 88bdcb438..3b0fdb9d6 100644
+index 88bdcb438..973e2a984 100644
 --- a/src/xenia/gpu/d3d12/d3d12_command_processor.h
 +++ b/src/xenia/gpu/d3d12/d3d12_command_processor.h
 @@ -74,6 +74,47 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -6256,7 +6350,7 @@ index 88bdcb438..3b0fdb9d6 100644
 +  // WET: GPU time per frame, split by kind of work (GPU timestamps around
 +  // each stretch; totals in xe::gpu::dwg3_gpu_time_us). Begin returns the kind
 +  // that was current, to pass back when the stretch ends.
-+  enum Dwg3GpuCat : uint8_t {
++  enum FrGpuCat : uint8_t {
 +    kWetGpuDraw,
 +    kWetGpuTransfer,
 +    kWetGpuResolve,
@@ -6267,22 +6361,22 @@ index 88bdcb438..3b0fdb9d6 100644
 +    kWetGpuResolveDump,  // a resolve reading the render targets into EDRAM
 +  };
 +  static constexpr uint32_t kWetGpuCatCount = 8;
-+  uint8_t Dwg3GpuBegin(uint8_t cat);
++  uint8_t FrGpuBegin(uint8_t cat);
 +  // What the GPU-heavy emulation work is (logged every 600 frames):
 +  // 0 = render target copies (amount in EDRAM tiles), 1 = resolves (pixels),
 +  // 2 = texture loads, 3 = draws by render target setup.
-+  void Dwg3NoteWork(int kind, const std::string& what, uint64_t amount);
++  void FrNoteWork(int kind, const std::string& what, uint64_t amount);
 +  // The breakdown above costs CPU time (a string per draw), so it's only kept
 +  // with DWG3_GPU_WORK_LOG=1.
-+  static bool Dwg3WorkLogging() { return dwg3_work_logging_; }
++  static bool FrWorkLogging() { return dwg3_work_logging_; }
 +  static const bool dwg3_work_logging_;
-+  class Dwg3GpuScope {
++  class FrGpuScope {
 +   public:
-+    Dwg3GpuScope(D3D12CommandProcessor& cp, uint8_t cat, bool enabled = true)
-+        : cp_(cp), enabled_(enabled), prev_(enabled ? cp.Dwg3GpuBegin(cat) : 0) {}
-+    ~Dwg3GpuScope() {
++    FrGpuScope(D3D12CommandProcessor& cp, uint8_t cat, bool enabled = true)
++        : cp_(cp), enabled_(enabled), prev_(enabled ? cp.FrGpuBegin(cat) : 0) {}
++    ~FrGpuScope() {
 +      if (enabled_) {
-+        cp_.Dwg3GpuBegin(prev_);
++        cp_.FrGpuBegin(prev_);
 +      }
 +    }
 +
@@ -6301,7 +6395,7 @@ index 88bdcb438..3b0fdb9d6 100644
  
    void WriteRegister(uint32_t index, uint32_t value) override;
 +#if XE_WET_RUNTIME
-+  void Dwg3WriteRegistersBE(uint32_t index, const uint32_t* values_be,
++  void FrWriteRegistersBE(uint32_t index, const uint32_t* values_be,
 +                           uint32_t count) override;
 +#endif
  
@@ -6316,9 +6410,9 @@ index 88bdcb438..3b0fdb9d6 100644
 +  // with the last measured count for the same report address (games keep one
 +  // address per query), the new measurement landing a frame or two later - so
 +  // the guest never waits on the host GPU.
-+  bool Dwg3OcclusionEvent(bool is_end, uint32_t report_address) override;
-+  void Dwg3OcclusionPump();
-+  void Dwg3OcclusionCloseOpen();
++  bool FrOcclusionEvent(bool is_end, uint32_t report_address) override;
++  void FrOcclusionPump();
++  void FrOcclusionCloseOpen();
 +  static constexpr uint32_t kWetOqCount = 4096;
 +  ID3D12QueryHeap* dwg3_oq_heap_ = nullptr;
 +  ID3D12Resource* dwg3_oq_readback_ = nullptr;
@@ -6327,12 +6421,12 @@ index 88bdcb438..3b0fdb9d6 100644
 +  uint32_t dwg3_oq_next_ = 0;
 +  int64_t dwg3_oq_open_ = -1;            // slot of the query begun, not ended
 +  uint64_t dwg3_oq_open_submission_ = 0;
-+  struct Dwg3OqPending {
++  struct FrOqPending {
 +    uint32_t slot;
 +    uint32_t address;
 +    uint64_t submission;
 +  };
-+  std::deque<Dwg3OqPending> dwg3_oq_pending_;
++  std::deque<FrOqPending> dwg3_oq_pending_;
 +  std::unordered_map<uint32_t, uint32_t> dwg3_oq_last_;   // address -> count
 +  static constexpr uint32_t kWetTsPerFrame = 4096;
 +  ID3D12QueryHeap* dwg3_ts_heap_ = nullptr;
@@ -6345,45 +6439,48 @@ index 88bdcb438..3b0fdb9d6 100644
 +  uint32_t dwg3_ts_submission_first_ = 0;
 +  bool dwg3_ts_frame_ = false;
 +  uint8_t dwg3_gpu_cat_ = kWetGpuDraw;
-+  struct Dwg3Work {
++  struct FrWork {
 +    uint64_t count = 0;
 +    uint64_t amount = 0;
 +  };
-+  std::unordered_map<std::string, Dwg3Work> dwg3_work_[5];
++  std::unordered_map<std::string, FrWork> dwg3_work_[5];
 +  uint32_t dwg3_work_frames_ = 0;
 +  // One frame in every 600 is also logged in order.
 +  bool dwg3_trace_frame_ = false;
 +  std::vector<std::string> dwg3_trace_;
 +  std::string dwg3_trace_last_draw_;
 +  uint32_t dwg3_trace_draw_run_ = 0;
-+  void Dwg3TraceFlushDraws();
-+  void Dwg3LogWork();
++  void FrTraceFlushDraws();
++  void FrLogWork();
 +  std::atomic<uint64_t> dwg3_4x_fills_redirected_{0};
 +  // Why a 4x draw can't be drawn at 1x, or nullptr if it can.
-+  const char* Dwg3Redirect4xFillBlocker(const D3D12Shader& vertex_shader,
++  const char* FrRedirect4xFillBlocker(const D3D12Shader& vertex_shader,
 +                                       const D3D12Shader* pixel_shader,
 +                                       uint32_t index_count) const;
-+  void Dwg3Redirect4xFill(uint32_t* index_out, uint32_t* value_out,
++  void FrRedirect4xFill(uint32_t* index_out, uint32_t* value_out,
 +                         uint32_t& count_out);
-+  void Dwg3TsMark(uint8_t label);
-+  void Dwg3TsReadSlot(uint32_t slot);
++  void FrTsMark(uint8_t label);
++  void FrTsReadSlot(uint32_t slot);
 +#endif
 +
    struct CommandAllocator {
      ID3D12CommandAllocator* command_allocator;
      uint64_t last_usage_submission;
-@@ -506,6 +609,10 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -506,6 +609,13 @@ class D3D12CommandProcessor : public CommandProcessor {
  
    struct ApplyGammaConstants {
      uint32_t size[2];
 +#if XE_WET_RUNTIME
 +    // dwg3_colour.h (ignored by the original shaders).
 +    float brightness, contrast, gamma_inv, saturation;
++    uint32_t filter, frame;
++    float filter_strength;
++    uint32_t pad;
 +#endif
    };
    enum class ApplyGammaRootParameter : UINT {
      kConstants,
-@@ -516,6 +623,31 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -516,6 +626,31 @@ class D3D12CommandProcessor : public CommandProcessor {
      kCount,
    };
    Microsoft::WRL::ComPtr<ID3D12RootSignature> apply_gamma_root_signature_;
@@ -6392,9 +6489,9 @@ index 88bdcb438..3b0fdb9d6 100644
 +  // table + FXAA luma, PWL, PWL + FXAA luma), compiled when first needed.
 +  Microsoft::WRL::ComPtr<ID3D12PipelineState> dwg3_colour_pipelines_[4];
 +  bool dwg3_colour_pipelines_tried_[4] = {};
-+  ID3D12PipelineState* Dwg3ColourPipeline(int variant);
++  ID3D12PipelineState* FrColourPipeline(int variant);
 +  // dwg3_readback.h: resolve results read back into guest memory.
-+  void Dwg3ReadbackResolve(uint32_t written_address, uint32_t written_length,
++  void FrReadbackResolve(uint32_t written_address, uint32_t written_length,
 +                          reg::RB_COPY_DEST_INFO copy_dest_info,
 +                          bool is_scaled);
 +  Microsoft::WRL::ComPtr<ID3D12RootSignature> dwg3_downscale_root_signature_;
@@ -6406,37 +6503,37 @@ index 88bdcb438..3b0fdb9d6 100644
 +  // Resolves repeated every frame (the scene's own render targets) stop being
 +  // read back after a second of it: only one-off ones (generated textures)
 +  // are read by the CPU. Key: address << 32 | length.
-+  struct Dwg3ResolveStreak {
++  struct FrResolveStreak {
 +    uint64_t last_frame = 0;
 +    uint32_t frames = 0;
 +  };
-+  std::unordered_map<uint64_t, Dwg3ResolveStreak> dwg3_resolve_streaks_;
++  std::unordered_map<uint64_t, FrResolveStreak> dwg3_resolve_streaks_;
 +#endif
    Microsoft::WRL::ComPtr<ID3D12PipelineState> apply_gamma_table_pipeline_;
    Microsoft::WRL::ComPtr<ID3D12PipelineState>
        apply_gamma_table_fxaa_luma_pipeline_;
-@@ -554,6 +686,61 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -554,6 +689,61 @@ class D3D12CommandProcessor : public CommandProcessor {
    Microsoft::WRL::ComPtr<ID3D12Resource> fxaa_source_texture_;
    uint64_t fxaa_source_texture_submission_ = 0;
  
 +#if XE_WET_RUNTIME
 +  // WET: SMAA 1x (dwg3_smaa.h). Compiled and set up the first time it's used;
 +  // false if anything failed (then the frame gets no anti-aliasing).
-+  bool Dwg3SmaaInitialize();
++  bool FrSmaaInitialize();
 +  // Runs the three passes from `source` (the FXAA source texture, in
 +  // NON_PIXEL_SHADER_RESOURCE) into `dest` (in UNORDERED_ACCESS).
-+  bool Dwg3SmaaApply(ID3D12Resource* source, ID3D12Resource* dest,
++  bool FrSmaaApply(ID3D12Resource* source, ID3D12Resource* dest,
 +                    uint32_t width, uint32_t height);
-+  void Dwg3SmaaShutdown();
++  void FrSmaaShutdown();
 +
 +  // WET: black frame detector - 9 texels of every front buffer are read back,
 +  // and a single dark frame (or up to 4) between bright ones is logged with
 +  // what the front buffer was. DWG3_NO_BLACK_DETECT=1 turns it off.
-+  void Dwg3BlackFrameSample(ID3D12Resource* front, D3D12_RESOURCE_STATES state);
-+  void Dwg3BlackFrameCheck();
++  void FrBlackFrameSample(ID3D12Resource* front, D3D12_RESOURCE_STATES state);
++  void FrBlackFrameCheck();
 +  static constexpr uint32_t kWetBlackSlots = 8;
 +  static constexpr uint32_t kWetBlackPoints = 9;
-+  struct Dwg3BlackSlot {
++  struct FrBlackSlot {
 +    uint64_t submission = 0;
 +    uint64_t swap = 0;
 +    double time = 0.0;
@@ -6448,13 +6545,13 @@ index 88bdcb438..3b0fdb9d6 100644
 +  };
 +  Microsoft::WRL::ComPtr<ID3D12Resource> dwg3_black_readback_;
 +  bool dwg3_black_tried_ = false;
-+  Dwg3BlackSlot dwg3_black_slots_[kWetBlackSlots];
++  FrBlackSlot dwg3_black_slots_[kWetBlackSlots];
 +  uint64_t dwg3_black_swap_ = 0;
 +  uint64_t dwg3_black_checked_ = 0;
 +  // State of the frames already checked.
 +  uint32_t dwg3_black_run_ = 0;
 +  bool dwg3_black_bright_before_ = false;
-+  Dwg3BlackSlot dwg3_black_first_dark_;
++  FrBlackSlot dwg3_black_first_dark_;
 +  double dwg3_black_prev_time_ = 0.0;
 +  double dwg3_black_gap_ = 0.0;
 +  uint32_t dwg3_black_flashes_ = 0;
@@ -6478,7 +6575,7 @@ index 88bdcb438..3b0fdb9d6 100644
    std::vector<D3D12_RESOURCE_BARRIER> barriers_;
  
 diff --git a/src/xenia/gpu/d3d12/d3d12_render_target_cache.cc b/src/xenia/gpu/d3d12/d3d12_render_target_cache.cc
-index 342d282cf..4f61726c2 100644
+index 342d282cf..65a8abf65 100644
 --- a/src/xenia/gpu/d3d12/d3d12_render_target_cache.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_render_target_cache.cc
 @@ -1297,7 +1297,13 @@ bool D3D12RenderTargetCache::Resolve(const Memory& memory,
@@ -6490,7 +6587,7 @@ index 342d282cf..4f61726c2 100644
 +                                     reg::RB_COPY_DEST_INFO* copy_dest_info_out,
 +                                     bool* written_scaled_out) {
 +#if XE_WET_RUNTIME
-+  D3D12CommandProcessor::Dwg3GpuScope dwg3_gpu_scope(
++  D3D12CommandProcessor::FrGpuScope dwg3_gpu_scope(
 +      command_processor_, D3D12CommandProcessor::kWetGpuResolve);
 +#endif
    written_address_out = 0;
@@ -6501,10 +6598,10 @@ index 342d282cf..4f61726c2 100644
      return true;
    }
 +#if XE_WET_RUNTIME
-+  if (D3D12CommandProcessor::Dwg3WorkLogging()) {
++  if (D3D12CommandProcessor::FrWorkLogging()) {
 +    uint32_t w = resolve_info.coordinate_info.width_div_8 * 8,
 +             h = resolve_info.height_div_8 * 8;
-+    command_processor_.Dwg3NoteWork(
++    command_processor_.FrNoteWork(
 +        1,
 +        fmt::format("{} {}x{}{}{} -> {:08X}+{:X}",
 +                    resolve_info.copy_dest_extent_length
@@ -6546,11 +6643,11 @@ index 342d282cf..4f61726c2 100644
 +       ++i) {
 +    dwg3_gpu_work = !render_target_transfers[i].empty();
 +  }
-+  D3D12CommandProcessor::Dwg3GpuScope dwg3_gpu_scope(
++  D3D12CommandProcessor::FrGpuScope dwg3_gpu_scope(
 +      command_processor_, D3D12CommandProcessor::kWetGpuTransfer,
 +      dwg3_gpu_work);
 +  if (dwg3_gpu_work && render_target_transfers &&
-+      D3D12CommandProcessor::Dwg3WorkLogging()) {
++      D3D12CommandProcessor::FrWorkLogging()) {
 +    for (uint32_t i = 0; i < render_target_count; ++i) {
 +      if (!render_targets[i]) {
 +        continue;
@@ -6558,7 +6655,7 @@ index 342d282cf..4f61726c2 100644
 +      RenderTargetKey dest_key = render_targets[i]->key();
 +      for (const Transfer& transfer : render_target_transfers[i]) {
 +        RenderTargetKey source_key = transfer.source->key();
-+        command_processor_.Dwg3NoteWork(
++        command_processor_.FrNoteWork(
 +            0,
 +            fmt::format("{} {}x pitch {} base {} -> {} {}x pitch {} base {}{}",
 +                        source_key.GetFormatName(),
@@ -6575,8 +6672,8 @@ index 342d282cf..4f61726c2 100644
 +    }
 +  }
 +  if (render_target_resolve_clear_values && resolve_clear_rectangle &&
-+      D3D12CommandProcessor::Dwg3WorkLogging()) {
-+    command_processor_.Dwg3NoteWork(
++      D3D12CommandProcessor::FrWorkLogging()) {
++    command_processor_.FrNoteWork(
 +        0,
 +        fmt::format("resolve clear {}x{}",
 +                    uint32_t(resolve_clear_rectangle->width_pixels),
@@ -6592,7 +6689,7 @@ index 342d282cf..4f61726c2 100644
                                                 uint32_t dump_pitch) {
    assert_true(GetPath() == Path::kHostRenderTargets);
 +#if XE_WET_RUNTIME
-+  D3D12CommandProcessor::Dwg3GpuScope dwg3_gpu_scope(
++  D3D12CommandProcessor::FrGpuScope dwg3_gpu_scope(
 +      command_processor_, D3D12CommandProcessor::kWetGpuResolveDump);
 +#endif
  
@@ -6614,7 +6711,7 @@ index c0bb7420a..d5680d710 100644
    // Returns true if any downloads were submitted to the command processor.
    bool InitializeTraceSubmitDownloads();
 diff --git a/src/xenia/gpu/d3d12/d3d12_shared_memory.cc b/src/xenia/gpu/d3d12/d3d12_shared_memory.cc
-index 901d45925..c395fcc58 100644
+index 901d45925..7586e9560 100644
 --- a/src/xenia/gpu/d3d12/d3d12_shared_memory.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_shared_memory.cc
 @@ -317,6 +317,11 @@ bool D3D12SharedMemory::AllocateSparseHostGpuMemoryRange(
@@ -6622,7 +6719,7 @@ index 901d45925..c395fcc58 100644
  bool D3D12SharedMemory::UploadRanges(
      const std::vector<std::pair<uint32_t, uint32_t>>& upload_page_ranges) {
 +#if XE_WET_RUNTIME
-+  D3D12CommandProcessor::Dwg3GpuScope dwg3_gpu_scope(
++  D3D12CommandProcessor::FrGpuScope dwg3_gpu_scope(
 +      command_processor_, D3D12CommandProcessor::kWetGpuUpload,
 +      !upload_page_ranges.empty());
 +#endif
@@ -6630,7 +6727,7 @@ index 901d45925..c395fcc58 100644
      return true;
    }
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
-index b96c200b9..5b1d33a9e 100644
+index b96c200b9..10d56e000 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 @@ -10,6 +10,7 @@
@@ -6652,7 +6749,7 @@ index b96c200b9..5b1d33a9e 100644
            : binding.mip_filter;
 +#if XE_WET_RUNTIME
 +  if (aniso_filter == xenos::AnisoFilter::kDisabled &&
-+      Dwg3ForceAniso(fetch,
++      FrForceAniso(fetch,
 +                    binding.min_filter == xenos::TextureFilter::kUseFetchConst
 +                        ? fetch.min_filter
 +                        : binding.min_filter,
@@ -6709,7 +6806,7 @@ index b96c200b9..5b1d33a9e 100644
 +    static uint32_t fallbacks = 0;
 +    texture_util::TextureGuestLayout layout = key.GetGuestLayout();
 +    bool scaled = layout.base.level_data_extent_bytes &&
-+                  Dwg3IsRangeScaledResolved(key.base_page << 12,
++                  FrIsRangeScaledResolved(key.base_page << 12,
 +                                           layout.base.level_data_extent_bytes);
 +    if (scaled) {
 +      // Two front buffers alternate: keep both (slot by the page's order).
@@ -6750,9 +6847,9 @@ index b96c200b9..5b1d33a9e 100644
 +            "first {} middle {} last {}",
 +            start, fallbacks, extent, key.GetWidth(), key.GetHeight(),
 +            key.pitch, uint32_t(key.format),
-+            Dwg3IsRangeScaledResolved(start, 4096),
-+            Dwg3IsRangeScaledResolved(start + (extent / 2 & ~4095u), 4096),
-+            Dwg3IsRangeScaledResolved(start + ((extent - 1) & ~4095u), 4096));
++            FrIsRangeScaledResolved(start, 4096),
++            FrIsRangeScaledResolved(start + (extent / 2 & ~4095u), 4096),
++            FrIsRangeScaledResolved(start + ((extent - 1) & ~4095u), 4096));
 +        if (fallbacks <= 6) {
 +          dwg3_trace_resolves = 6;
 +        }
@@ -6777,18 +6874,165 @@ index b96c200b9..5b1d33a9e 100644
    texture->MarkAsUsed();
    // The swap texture is likely to be used only for the presentation compute
    // shader, and not during emulation, where it'd be NON_PIXEL_SHADER_RESOURCE |
-@@ -1597,6 +1703,10 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1570,6 +1676,32 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+     desc.Width *= draw_resolution_scale_x();
+     desc.Height *= draw_resolution_scale_y();
+   }
++  // DWG3: an HD replacement (button icons) - RGBA8, larger.
++  uint32_t dwg3_hd_scale = 0;
++  if (dwg3_texture_replace && !key.scaled_resolve && key.tiled &&
++      key.dimension == xenos::DataDimension::k2DOrStacked &&
++      key.GetDepthOrArraySize() == 1 &&
++      (key.format == xenos::TextureFormat::k_DXT1 ||
++       key.format == xenos::TextureFormat::k_DXT4_5 ||
++       // Uncompressed icons: small ones only, not render targets.
++       (key.format == xenos::TextureFormat::k_8_8_8_8 &&
++        key.GetWidth() <= 128 && key.GetHeight() <= 64))) {
++    const uint8_t* data =
++        shared_memory().dwg3_memory().TranslatePhysical<const uint8_t*>(
++            key.base_page << 12);
++    uint32_t pitch_blocks = ((key.GetWidth() + 3) / 4 + 31) & ~31u;
++    uint32_t scale = 0;
++    if (data && dwg3_texture_replace(uint32_t(key.format), key.GetWidth(),
++                                     key.GetHeight(), true,
++                                     uint32_t(key.endianness), pitch_blocks,
++                                     data, scale, nullptr) &&
++        scale >= 2 && scale <= 8) {
++      dwg3_hd_scale = scale;
++      desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
++      desc.Width *= scale;
++      desc.Height *= scale;
++    }
++  }
+   desc.DepthOrArraySize = key.GetDepthOrArraySize();
+   desc.MipLevels = key.mip_max_level + 1;
+   desc.SampleDesc.Count = 1;
+@@ -1590,14 +1722,122 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+           IID_PPV_ARGS(&resource)))) {
+     return nullptr;
+   }
+-  return std::unique_ptr<Texture>(
+-      new D3D12Texture(*this, key, resource.Get(), resource_state));
++  auto* d3d12_texture =
++      new D3D12Texture(*this, key, resource.Get(), resource_state);
++  d3d12_texture->dwg3_hd_scale = dwg3_hd_scale;
++  return std::unique_ptr<Texture>(d3d12_texture);
++}
++
++bool D3D12TextureCache::Dwg3LoadHdTexture(Texture& base_texture) {
++  D3D12Texture& texture = static_cast<D3D12Texture&>(base_texture);
++  TextureKey key = texture.key();
++  uint32_t scale = texture.dwg3_hd_scale;
++  const uint8_t* data =
++      shared_memory().dwg3_memory().TranslatePhysical<const uint8_t*>(
++          key.base_page << 12);
++  uint32_t pitch_blocks = ((key.GetWidth() + 3) / 4 + 31) & ~31u;
++  std::vector<uint8_t> level;
++  if (!data || !dwg3_texture_replace(uint32_t(key.format), key.GetWidth(),
++                                     key.GetHeight(), true,
++                                     uint32_t(key.endianness), pitch_blocks,
++                                     data, scale, &level)) {
++    return false;
++  }
++  uint32_t width = key.GetWidth() * scale, height = key.GetHeight() * scale;
++  if (level.size() != size_t(width) * height * 4) {
++    return false;
++  }
++  texture.MarkAsUsed();
++  ID3D12Resource* resource = texture.resource();
++  command_processor_.PushTransitionBarrier(
++      resource, texture.SetResourceState(D3D12_RESOURCE_STATE_COPY_DEST),
++      D3D12_RESOURCE_STATE_COPY_DEST);
++  command_processor_.SubmitBarriers();
++  DeferredCommandList& command_list =
++      command_processor_.GetDeferredCommandList();
++  ui::d3d12::D3D12UploadBufferPool& pool =
++      command_processor_.GetConstantBufferPool();
++  uint32_t level_count = key.mip_max_level + 1;
++  for (uint32_t mip = 0; mip < level_count; ++mip) {
++    if (mip) {
++      // 2x2 box, weighted by alpha so transparent texels add no colour.
++      uint32_t w2 = std::max(width >> 1, uint32_t(1));
++      uint32_t h2 = std::max(height >> 1, uint32_t(1));
++      std::vector<uint8_t> next(size_t(w2) * h2 * 4);
++      for (uint32_t y = 0; y < h2; ++y) {
++        for (uint32_t x = 0; x < w2; ++x) {
++          uint32_t sum[3] = {}, alpha = 0;
++          for (uint32_t dy = 0; dy < 2; ++dy) {
++            for (uint32_t dx = 0; dx < 2; ++dx) {
++              uint32_t sx = std::min(x * 2 + dx, width - 1);
++              uint32_t sy = std::min(y * 2 + dy, height - 1);
++              const uint8_t* p = &level[(size_t(sy) * width + sx) * 4];
++              for (uint32_t c = 0; c < 3; ++c) sum[c] += p[c] * p[3];
++              alpha += p[3];
++            }
++          }
++          uint8_t* d = &next[(size_t(y) * w2 + x) * 4];
++          for (uint32_t c = 0; c < 3; ++c) {
++            d[c] = alpha ? uint8_t(sum[c] / alpha) : 0;
++          }
++          d[3] = uint8_t((alpha + 2) / 4);
++        }
++      }
++      level.swap(next);
++      width = w2;
++      height = h2;
++    }
++    uint32_t row_pitch = xe::align(
++        width * 4, uint32_t(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
++    uint32_t rows_per_chunk =
++        std::max(uint32_t(1), uint32_t(1u << 20) / row_pitch);
++    for (uint32_t row = 0; row < height; row += rows_per_chunk) {
++      uint32_t rows = std::min(rows_per_chunk, height - row);
++      ID3D12Resource* upload_buffer;
++      size_t upload_offset;
++      // The constant buffer pool is reclaimed by frame, not by submission:
++      // tagging a page with the (much larger) submission index kept it, and
++      // every page queued behind it, from ever being reused.
++      uint8_t* mapping = pool.Request(
++          command_processor_.GetCurrentFrame(), size_t(row_pitch) * rows,
++          D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT, &upload_buffer,
++          &upload_offset, nullptr);
++      if (!mapping) {
++        return false;
++      }
++      for (uint32_t r = 0; r < rows; ++r) {
++        std::memcpy(mapping + size_t(r) * row_pitch,
++                    &level[size_t(row + r) * width * 4], width * 4);
++      }
++      D3D12_TEXTURE_COPY_LOCATION source, dest;
++      source.pResource = upload_buffer;
++      source.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
++      source.PlacedFootprint.Offset = upload_offset;
++      source.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
++      source.PlacedFootprint.Footprint.Width = width;
++      source.PlacedFootprint.Footprint.Height = rows;
++      source.PlacedFootprint.Footprint.Depth = 1;
++      source.PlacedFootprint.Footprint.RowPitch = row_pitch;
++      dest.pResource = resource;
++      dest.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
++      dest.SubresourceIndex = mip;
++      command_list.D3DCopyTextureRegion(&dest, 0, row, 0, &source, nullptr);
++    }
++  }
++  return true;
+ }
+ 
  bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
                                                                bool load_base,
                                                                bool load_mips) {
 +#if XE_WET_RUNTIME
-+  D3D12CommandProcessor::Dwg3GpuScope dwg3_gpu_scope(
++  D3D12CommandProcessor::FrGpuScope dwg3_gpu_scope(
 +      command_processor_, D3D12CommandProcessor::kWetGpuTexture);
 +#endif
    D3D12Texture& d3d12_texture = static_cast<D3D12Texture&>(texture);
++  if (d3d12_texture.dwg3_hd_scale) {
++    return Dwg3LoadHdTexture(d3d12_texture);
++  }
    TextureKey texture_key = d3d12_texture.key();
  
-@@ -1644,6 +1754,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+   DeferredCommandList& command_list =
+@@ -1644,6 +1884,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
    uint32_t texture_resolution_scale_y =
        texture_resolution_scaled ? draw_resolution_scale_y() : 1;
  
@@ -6805,7 +7049,7 @@ index b96c200b9..5b1d33a9e 100644
 +        !load_mips && texture_key.tiled && !is_3d && array_size == 1 &&
 +        texture_key.mip_max_level == 0 && guest_layout.packed_level != 0 &&
 +        d3d12_texture.dwg3_base_loaded_ &&
-+        Dwg3ResolvedSince(d3d12_texture.dwg3_loaded_resolve_seq_,
++        FrResolvedSince(d3d12_texture.dwg3_loaded_resolve_seq_,
 +                         texture_key.base_page << 12,
 +                         d3d12_texture.GetGuestBaseSize(), lo, hi)) {
 +      uint32_t macro_row_bytes =
@@ -6826,9 +7070,9 @@ index b96c200b9..5b1d33a9e 100644
 +    }
 +  }
 +  // Recorded once the load has been submitted (at the end).
-+  const uint64_t dwg3_resolve_seq_at_load = Dwg3ResolveSequence();
-+  if (D3D12CommandProcessor::Dwg3WorkLogging()) {
-+    command_processor_.Dwg3NoteWork(
++  const uint64_t dwg3_resolve_seq_at_load = FrResolveSequence();
++  if (D3D12CommandProcessor::FrWorkLogging()) {
++    command_processor_.FrNoteWork(
 +        2,
 +        fmt::format("{} {}x{}x{} at page {:X}{}{}{}",
 +                    FormatInfo::Get(texture_key.format)->name,
@@ -6848,7 +7092,7 @@ index b96c200b9..5b1d33a9e 100644
    // The loop counter can mean two things depending on whether the packed mip
    // tail is stored as mip 0, because in this case, it would be ambiguous since
    // both the base and the mips would be on "level 0", but stored in separate
-@@ -1721,6 +1884,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1721,6 +2014,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      level_host_slice_layout.Footprint.Width = xe::round_up(
          level_host_slice_layout.Footprint.Width * texture_resolution_scale_x,
          UINT(host_block_width));
@@ -6860,7 +7104,7 @@ index b96c200b9..5b1d33a9e 100644
      level_host_slice_layout.Footprint.Height = xe::round_up(
          level_host_slice_layout.Footprint.Height * texture_resolution_scale_y,
          UINT(host_block_height));
-@@ -1849,6 +2017,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1849,6 +2147,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
                                      block_height * texture_resolution_scale_y;
      load_constants.size_blocks[2] = level_depth;
      load_constants.height_texels = level_height;
@@ -6876,7 +7120,7 @@ index b96c200b9..5b1d33a9e 100644
  
      uint32_t group_count_x =
          (load_constants.size_blocks[0] +
-@@ -1946,8 +2123,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1946,8 +2253,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      } else {
        source_box_ptr = nullptr;
      }
@@ -6892,7 +7136,7 @@ index b96c200b9..5b1d33a9e 100644
                                          &location_source, source_box_ptr);
        location_dest.SubresourceIndex += texture_level_count;
        location_source.PlacedFootprint.Offset += host_slice_size;
-@@ -1956,6 +2139,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1956,6 +2269,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
  
    command_processor_.ReleaseScratchGPUBuffer(copy_buffer, copy_buffer_state);
  
@@ -6905,8 +7149,19 @@ index b96c200b9..5b1d33a9e 100644
    return true;
  }
  
+@@ -2031,6 +2350,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
+   } else {
+     desc.Format = GetDXGIUnormFormat(texture_key);
+   }
++  if (texture.dwg3_hd_scale) {
++    desc.Format = is_signed ? DXGI_FORMAT_R8G8B8A8_SNORM
++                            : DXGI_FORMAT_R8G8B8A8_UNORM;
++  }
+   if (desc.Format == DXGI_FORMAT_UNKNOWN) {
+     unsupported_format_features_used_[uint32_t(format)] |=
+         is_signed ? kUnsupportedSnormBit : kUnsupportedUnormBit;
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.h b/src/xenia/gpu/d3d12/d3d12_texture_cache.h
-index 0f9ffa650..8d51c3dfa 100644
+index 0f9ffa650..10f1a5312 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.h
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.h
 @@ -144,6 +144,16 @@ class D3D12TextureCache final : public TextureCache {
@@ -6916,10 +7171,10 @@ index 0f9ffa650..8d51c3dfa 100644
 +#if XE_WET_RUNTIME
 +  // The range of the last MakeScaledResolveRangeCurrent call, in the scaled
 +  // physical address space (resolve readback).
-+  uint64_t Dwg3CurrentScaledResolveRangeStartScaled() const {
++  uint64_t FrCurrentScaledResolveRangeStartScaled() const {
 +    return scaled_resolve_current_range_start_scaled_;
 +  }
-+  uint64_t Dwg3CurrentScaledResolveRangeLengthScaled() const {
++  uint64_t FrCurrentScaledResolveRangeLengthScaled() const {
 +    return scaled_resolve_current_range_length_scaled_;
 +  }
 +#endif
@@ -6938,8 +7193,16 @@ index 0f9ffa650..8d51c3dfa 100644
  
   protected:
    bool IsSignedVersionSeparateForFormat(TextureKey key) const override;
+@@ -170,6 +185,7 @@ class D3D12TextureCache final : public TextureCache {
+   std::unique_ptr<Texture> CreateTexture(TextureKey key) override;
+ 
+   // This binds pipelines, allocates descriptors, and copies!
++  bool Dwg3LoadHdTexture(Texture& texture);
+   bool LoadTextureDataFromResidentMemoryImpl(Texture& texture, bool load_base,
+                                              bool load_mips) override;
+ 
 diff --git a/src/xenia/gpu/d3d12/deferred_command_list.cc b/src/xenia/gpu/d3d12/deferred_command_list.cc
-index adaefcd4c..075f34499 100644
+index adaefcd4c..6b5f03490 100644
 --- a/src/xenia/gpu/d3d12/deferred_command_list.cc
 +++ b/src/xenia/gpu/d3d12/deferred_command_list.cc
 @@ -8,6 +8,7 @@
@@ -7096,10 +7359,10 @@ index 1f68826d5..cbdcd1d0a 100644
    const D3D12CommandProcessor& command_processor_;
 diff --git a/src/xenia/gpu/d3d12/dwg3_colour.h b/src/xenia/gpu/d3d12/dwg3_colour.h
 new file mode 100644
-index 000000000..0814e66ea
+index 000000000..3da2e6065
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/dwg3_colour.h
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,218 @@
 +/**
 + * WET recomp: brightness / contrast / gamma / saturation (wet.ini, F1).
 + * Applied in the pass that already applies the game's gamma ramp to the front
@@ -7126,12 +7389,17 @@ index 000000000..0814e66ea
 +extern std::atomic<bool> dwg3_refresh_memory_every_frame;
 +extern std::atomic<int> dwg3_brightness, dwg3_contrast, dwg3_gamma,
 +    dwg3_saturation;
++// Screen filter (0 off, 1 gritty grain, 2 horror, 3 comic, 5 CRT,
++// 6 night vision, 7 blood rage, 9 vivid; 4 and 8 are gone)
++// and its strength in percent.
++extern std::atomic<int> dwg3_screen_filter, dwg3_screen_filter_strength;
 +
-+inline bool Dwg3ColourAdjusted() {
++inline bool FrColourAdjusted() {
 +  return dwg3_brightness.load(std::memory_order_relaxed) != 0 ||
 +         dwg3_contrast.load(std::memory_order_relaxed) != 100 ||
 +         dwg3_gamma.load(std::memory_order_relaxed) != 100 ||
-+         dwg3_saturation.load(std::memory_order_relaxed) != 100;
++         dwg3_saturation.load(std::memory_order_relaxed) != 100 ||
++         dwg3_screen_filter.load(std::memory_order_relaxed) != 0;
 +}
 +
 +namespace dwg3_colour {
@@ -7144,6 +7412,10 @@ index 000000000..0814e66ea
 +  float xe_contrast;
 +  float xe_gamma_inv;
 +  float xe_saturation;
++  uint xe_filter;
++  uint xe_frame;
++  float xe_filter_strength;
++  uint xe_pad;
 +};
 +#ifdef PWL
 +Buffer<uint2> xe_ramp : register(t0);
@@ -7159,6 +7431,70 @@ index 000000000..0814e66ea
 +                  (1.0f / (64.0f * 1023.0f)));
 +}
 +#endif
++
++// Screen filters: one cheap pass over the final picture, no extra textures.
++float FrHash(uint2 p, uint f) {
++  uint h = p.x * 1973u + p.y * 9277u + f * 26699u;
++  h = (h << 13u) ^ h;
++  h = h * (h * h * 15731u + 789221u) + 1376312589u;
++  return float(h & 0xFFFFu) * (1.0f / 65535.0f);
++}
++
++float3 FrFilter(float3 c, uint2 p) {
++  float2 uv = (float2(p) + 0.5f) / float2(xe_size);
++  float2 d = uv - 0.5f;
++  float vig = saturate(1.0f - dot(d, d) * 1.6f);
++  float l = dot(c, float3(0.299f, 0.587f, 0.114f));
++  // Grain at about 1080p-sized cells whatever the internal resolution.
++  uint2 gp = uint2(float2(p) * (1080.0f / float(xe_size.y)));
++  float n = FrHash(gp, xe_frame) - 0.5f;
++  float3 o = c;
++  if (xe_filter == 1u) {
++    // Gritty: grain strongest in the mid tones, slight crush and vignette.
++    o = saturate((c - 0.5f) * 1.12f + 0.5f);
++    o += n * 0.16f * (1.0f - abs(l * 2.0f - 1.0f) * 0.6f);
++    o *= lerp(0.75f, 1.0f, vig);
++  } else if (xe_filter == 2u) {
++    // Horror: drained colour but reds (blood) kept, cold shadows, dark edges.
++    float red = saturate((c.r - max(c.g, c.b)) * 3.0f);
++    o = lerp(l.xxx, c, 0.15f + 0.85f * red);
++    o *= lerp(float3(0.85f, 0.92f, 1.05f), float3(1.05f, 1.0f, 0.95f), l);
++    o = saturate((o - 0.5f) * 1.15f + 0.5f);
++    o *= lerp(0.55f, 1.0f, vig);
++  } else if (xe_filter == 3u) {
++    // Comic: punchy contrast and colour, posterised into a few ink bands.
++    o = lerp(l.xxx, c, 1.5f);
++    o = saturate((o - 0.5f) * 1.35f + 0.5f);
++    o = floor(o * 6.0f + 0.5f) / 6.0f;
++    o *= l < 0.12f ? 0.4f : 1.0f;
++  } else if (xe_filter == 5u) {
++    // CRT: scanlines about 360 per screen, aperture-grille tint, vignette.
++    float scan = 0.5f + 0.5f * cos(uv.y * 360.0f * 6.2831853f);
++    o = c * lerp(1.0f, 0.65f + 0.35f * scan, 0.9f) * 1.15f;
++    uint m = uint(float(p.x) * (1440.0f / float(xe_size.y))) % 3u;
++    o *= m == 0u ? float3(1.1f, 0.9f, 0.9f)
++                 : (m == 1u ? float3(0.9f, 1.1f, 0.9f) : float3(0.9f, 0.9f, 1.1f));
++    o *= lerp(0.6f, 1.0f, vig);
++  } else if (xe_filter == 6u) {
++    // Night vision: green phosphor, lifted shadows, noise, scope vignette.
++    float g = pow(saturate(l * 1.6f), 0.7f);
++    o = g * float3(0.35f, 1.0f, 0.4f) + n * 0.12f;
++    o *= 0.9f + 0.1f * (0.5f + 0.5f * cos(float(p.y) * (720.0f / float(xe_size.y)) * 3.1415927f));
++    o *= smoothstep(0.0f, 0.35f, vig);
++  } else if (xe_filter == 7u) {
++    // Blood rage: a red pulse that floods in from the edges, hotter contrast.
++    float pulse = 0.5f + 0.5f * sin(float(xe_frame % 3600u) * 0.105f);
++    float edge = 1.0f - vig;
++    o = saturate((c - 0.5f) * 1.2f + 0.5f);
++    o = lerp(o, float3(o.r * 1.15f + 0.05f, o.g * 0.75f, o.b * 0.7f), 0.6f);
++    o = lerp(o, float3(0.55f, 0.0f, 0.02f), saturate(edge * (0.7f + 0.5f * pulse)));
++  } else if (xe_filter == 9u) {
++    // Vivid: richer colour and a little extra contrast, nothing else.
++    o = lerp(l.xxx, c, 1.35f);
++    o = saturate((o - 0.5f) * 1.08f + 0.5f);
++  }
++  return saturate(o);
++}
 +
 +[numthreads(16, 8, 1)]
 +void main(uint3 id : SV_DispatchThreadID) {
@@ -7182,6 +7518,9 @@ index 000000000..0814e66ea
 +  float luma = dot(o, float3(0.299f, 0.587f, 0.114f));
 +  o = lerp(luma.xxx, o, xe_saturation);
 +  o = saturate((o - 0.5f) * xe_contrast + 0.5f + xe_brightness);
++  if (xe_filter != 0u) {
++    o = lerp(o, FrFilter(o, id.xy), xe_filter_strength);
++  }
 +  float a = 1.0f;
 +#ifdef FXAA_LUMA
 +  a = dot(o, float3(0.299f, 0.587f, 0.114f));
@@ -7244,7 +7583,7 @@ index 000000000..0814e66ea
 +#endif  // XENIA_GPU_D3D12_WET_COLOUR_H_
 diff --git a/src/xenia/gpu/d3d12/dwg3_depth24.h b/src/xenia/gpu/d3d12/dwg3_depth24.h
 new file mode 100644
-index 000000000..f41c34a15
+index 000000000..211c71d68
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/dwg3_depth24.h
 @@ -0,0 +1,128 @@
@@ -7282,7 +7621,7 @@ index 000000000..f41c34a15
 +inline const char* Source() {
 +  return R"HLSL(
 +// XeFloat32To20e4 and XeFloat20e4To32 from pixel_formats.xesli.
-+uint Dwg3Float32To20e4(uint f32u32, bool round_to_nearest_even) {
++uint FrFloat32To20e4(uint f32u32, bool round_to_nearest_even) {
 +  f32u32 = min((f32u32 <= 0x7FFFFFFFu) ? f32u32 : 0u, 0x3FFFFFF8u);
 +  uint denormalized =
 +      ((f32u32 & 0x7FFFFFu) | 0x800000u) >> min(113u - (f32u32 >> 23u), 24u);
@@ -7293,7 +7632,7 @@ index 000000000..f41c34a15
 +  return (f24u32 >> 3u) & 0xFFFFFFu;
 +}
 +
-+uint Dwg3Float20e4To32(uint f24u32, bool remap_to_0_to_0_5) {
++uint FrFloat20e4To32(uint f24u32, bool remap_to_0_to_0_5) {
 +  uint mantissa = f24u32 & 0xFFFFFu;
 +  uint exponent = f24u32 >> 20u;
 +  bool is_denormalized = exponent == 0u;
@@ -7309,8 +7648,8 @@ index 000000000..f41c34a15
 +
 +// float24_round.ps.hlsl
 +precise float RoundMain(sample float4 position : SV_Position) : SV_Depth {
-+  return asfloat(Dwg3Float20e4To32(
-+      Dwg3Float32To20e4(asuint(saturate(position.z * 2.0f)), true), true));
++  return asfloat(FrFloat20e4To32(
++      FrFloat32To20e4(asuint(saturate(position.z * 2.0f)), true), true));
 +}
 +
 +// float24_truncate.ps.hlsl
@@ -7378,7 +7717,7 @@ index 000000000..f41c34a15
 +#endif  // XENIA_GPU_D3D12_WET_DEPTH24_H_
 diff --git a/src/xenia/gpu/d3d12/dwg3_readback.h b/src/xenia/gpu/d3d12/dwg3_readback.h
 new file mode 100644
-index 000000000..75818f44f
+index 000000000..8ae14e0c6
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/dwg3_readback.h
 @@ -0,0 +1,181 @@
@@ -7565,7 +7904,7 @@ index 000000000..75818f44f
 +#endif  // XENIA_GPU_D3D12_WET_READBACK_H_
 diff --git a/src/xenia/gpu/d3d12/dwg3_smaa.h b/src/xenia/gpu/d3d12/dwg3_smaa.h
 new file mode 100644
-index 000000000..953125ca0
+index 000000000..9eec32506
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/dwg3_smaa.h
 @@ -0,0 +1,742 @@
@@ -8313,7 +8652,7 @@ index 000000000..953125ca0
 +#endif  // XENIA_GPU_D3D12_WET_SMAA_H_
 diff --git a/src/xenia/gpu/d3d12/dwg3_smaa_tex.h b/src/xenia/gpu/d3d12/dwg3_smaa_tex.h
 new file mode 100644
-index 000000000..cb547464e
+index 000000000..f726e959b
 --- /dev/null
 +++ b/src/xenia/gpu/d3d12/dwg3_smaa_tex.h
 @@ -0,0 +1,15074 @@
@@ -23392,7 +23731,7 @@ index 000000000..cb547464e
 +
 +#endif  // XENIA_GPU_D3D12_WET_SMAA_TEX_H_
 diff --git a/src/xenia/gpu/d3d12/pipeline_cache.cc b/src/xenia/gpu/d3d12/pipeline_cache.cc
-index a81b19675..935201c7d 100644
+index a81b19675..058ac0922 100644
 --- a/src/xenia/gpu/d3d12/pipeline_cache.cc
 +++ b/src/xenia/gpu/d3d12/pipeline_cache.cc
 @@ -13,6 +13,7 @@
@@ -23413,7 +23752,29 @@ index a81b19675..935201c7d 100644
  #include "xenia/gpu/draw_util.h"
  #include "xenia/gpu/dxbc.h"
  #include "xenia/gpu/dxbc_shader_translator.h"
-@@ -692,6 +696,29 @@ void PipelineCache::InitializeShaderStorage(
+@@ -283,6 +287,10 @@ void PipelineCache::InitializeShaderStorage(
+     uint32_t magic_api;
+     uint32_t version_swapped;
+   } pipeline_storage_file_header;
++  // DWG3: "a+" leaves the read position where the C runtime likes (Wine's at
++  // the end), and a header that can't be read discards the whole cache: start
++  // reading at the beginning explicitly.
++  xe::filesystem::Seek(pipeline_storage_file_, 0, SEEK_SET);
+   if (fread(&pipeline_storage_file_header, sizeof(pipeline_storage_file_header),
+             1, pipeline_storage_file_) &&
+       pipeline_storage_file_header.magic == pipeline_storage_magic &&
+@@ -367,6 +375,10 @@ void PipelineCache::InitializeShaderStorage(
+   } shader_storage_file_header;
+   // 'XESH'.
+   const uint32_t shader_storage_magic = 0x48534558;
++  // DWG3: "a+" leaves the read position where the C runtime likes (Wine's at
++  // the end), and a header that can't be read discards the whole cache: start
++  // reading at the beginning explicitly.
++  xe::filesystem::Seek(shader_storage_file_, 0, SEEK_SET);
+   if (fread(&shader_storage_file_header, sizeof(shader_storage_file_header), 1,
+             shader_storage_file_) &&
+       shader_storage_file_header.magic == shader_storage_magic &&
+@@ -692,6 +704,29 @@ void PipelineCache::InitializeShaderStorage(
        ++pipelines_created;
      }
  
@@ -23443,7 +23804,7 @@ index a81b19675..935201c7d 100644
      if (!creation_threads_.empty()) {
        CreateQueuedPipelinesOnProcessorThread();
        if (creation_threads_.size() > creation_thread_original_count) {
-@@ -793,6 +820,12 @@ void PipelineCache::ShutdownShaderStorage() {
+@@ -793,6 +828,12 @@ void PipelineCache::ShutdownShaderStorage() {
    shader_storage_title_id_ = 0;
  }
  
@@ -23456,7 +23817,7 @@ index a81b19675..935201c7d 100644
  void PipelineCache::EndSubmission() {
    if (shader_storage_file_flush_needed_ ||
        pipeline_storage_file_flush_needed_) {
-@@ -809,6 +842,14 @@ void PipelineCache::EndSubmission() {
+@@ -809,6 +850,14 @@ void PipelineCache::EndSubmission() {
      shader_storage_file_flush_needed_ = false;
      pipeline_storage_file_flush_needed_ = false;
    }
@@ -23471,7 +23832,155 @@ index a81b19675..935201c7d 100644
    if (!creation_threads_.empty()) {
      CreateQueuedPipelinesOnProcessorThread();
      // Await creation of all queued pipelines.
-@@ -2996,6 +3037,23 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -1406,6 +1455,14 @@ bool PipelineCache::GetCurrentStateDescription(
+       case xenos::PrimitiveType::kQuadList:
+         description_out.geometry_shader = PipelineGeometryShader::kQuadList;
+         break;
++      case xenos::PrimitiveType::kLineList:
++      case xenos::PrimitiveType::kLineStrip:
++        description_out.geometry_shader =
++            (render_target_cache_.draw_resolution_scale_x() > 1 ||
++             render_target_cache_.draw_resolution_scale_y() > 1)
++                ? PipelineGeometryShader::kLineList
++                : PipelineGeometryShader::kNone;
++        break;
+       default:
+         description_out.geometry_shader = PipelineGeometryShader::kNone;
+         break;
+@@ -1766,8 +1823,9 @@ void PipelineCache::CreateDxbcGeometryShader(
+ 
+   uint32_t system_cbuffer_size_vector_aligned_bytes = 0;
+ 
+-  if (key.type == PipelineGeometryShader::kPointList) {
+-    // Need point parameters from the system constants.
++  if (key.type == PipelineGeometryShader::kPointList ||
++      key.type == PipelineGeometryShader::kLineList) {
++    // Need point parameters (for lines, the thickness is passed in them) from the system constants.
+ 
+     // Constant types - float2 only.
+     // Names.
+@@ -2309,6 +2367,13 @@ void PipelineCache::CreateDxbcGeometryShader(
+       output_primitive_topology = dxbc::PrimitiveTopology::kTriangleStrip;
+       max_output_vertex_count = 4;
+       break;
++    case PipelineGeometryShader::kLineList:
++      // Line to a strip of 2 triangles.
++      input_primitive = dxbc::Primitive::kLine;
++      input_primitive_vertex_count = 2;
++      output_primitive_topology = dxbc::PrimitiveTopology::kTriangleStrip;
++      max_output_vertex_count = 4;
++      break;
+     default:
+       assert_unhandled_case(key.type);
+   }
+@@ -2358,6 +2423,7 @@ void PipelineCache::CreateDxbcGeometryShader(
+ 
+   // At least 1 temporary register needed to discard primitives with NaN
+   // position.
++  // (The actual count is written in the end.)
+   size_t dcl_temps_count_position_dwords = a.OpDclTemps(1);
+ 
+   a.OpDclInputPrimitive(input_primitive);
+@@ -2694,6 +2760,98 @@ void PipelineCache::CreateDxbcGeometryShader(
+       a.OpCutStream(stream);
+     } break;
+ 
++    case PipelineGeometryShader::kLineList: {
++      // The host draws lines one host pixel thick whatever the resolution
++      // scale, so with scaling a line covers only a part of each guest pixel.
++      // Expand it into a quad as thick as on the console: vertically for a
++      // mostly horizontal line, horizontally for a mostly vertical one (as
++      // non-antialiased lines are rasterized). Lost Planet 2 draws the 256x1
++      // color curve of its final pass as three lines: at 3x3 the line was in
++      // the middle host row, the top one was sampled, and the picture was white.
++      dxbc::Src width_src(dxbc::Src::CB(
++          0, uint32_t(DxbcShaderTranslator::CbufferRegister::kSystemConstants),
++          offsetof(DxbcShaderTranslator::SystemConstants, point_constant_diameter) >> 4,
++          ((offsetof(DxbcShaderTranslator::SystemConstants, point_constant_diameter[0]) >> 2) &
++           3) |
++              (((offsetof(DxbcShaderTranslator::SystemConstants, point_constant_diameter[1]) >>
++                 2) &
++                3)
++               << 2)));
++      dxbc::Src to_ndc_src(dxbc::Src::CB(
++          0, uint32_t(DxbcShaderTranslator::CbufferRegister::kSystemConstants),
++          offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius) >> 4,
++          ((offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius[0]) >> 2) &
++           3) |
++              (((offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius[1]) >>
++                 2) &
++                3)
++               << 2)));
++      dxbc::Src to_ndc_yx_src(dxbc::Src::CB(
++          0, uint32_t(DxbcShaderTranslator::CbufferRegister::kSystemConstants),
++          offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius) >> 4,
++          ((offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius[1]) >> 2) &
++           3) |
++              (((offsetof(DxbcShaderTranslator::SystemConstants, point_screen_diameter_to_ndc_radius[0]) >>
++                 2) &
++                3)
++               << 2)));
++      // r1.xy = direction, in guest pixels times a common factor.
++      a.OpDiv(dxbc::Dest::R(1, 0b0011),
++              dxbc::Src::V2D(0, input_register_position),
++              dxbc::Src::V2D(0, input_register_position, dxbc::Src::kWWWW));
++      a.OpDiv(dxbc::Dest::R(1, 0b1100),
++              dxbc::Src::V2D(1, input_register_position, 0b01000000),
++              dxbc::Src::V2D(1, input_register_position, dxbc::Src::kWWWW));
++      a.OpAdd(dxbc::Dest::R(1, 0b0011), dxbc::Src::R(1, 0b1110),
++              -dxbc::Src::R(1, 0b0100));
++      a.OpMul(dxbc::Dest::R(1, 0b0011), dxbc::Src::R(1, 0b0100),
++              to_ndc_yx_src);
++      a.OpGE(dxbc::Dest::R(1, 0b0001),
++             dxbc::Src::R(1, dxbc::Src::kXXXX).Abs(),
++             dxbc::Src::R(1, dxbc::Src::kYYYY).Abs());
++      // r0.xy = half of the thickness in the normalized device coordinates,
++      // along one axis only.
++      a.OpMul(dxbc::Dest::R(0, 0b0011), width_src, to_ndc_src);
++      a.OpMovC(dxbc::Dest::R(0, 0b0001), dxbc::Src::R(1, dxbc::Src::kXXXX),
++               dxbc::Src::LF(0.0f), dxbc::Src::R(0, dxbc::Src::kXXXX));
++      a.OpMovC(dxbc::Dest::R(0, 0b0010), dxbc::Src::R(1, dxbc::Src::kXXXX),
++               dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LF(0.0f));
++      for (uint32_t i = 0; i < 4; ++i) {
++        uint32_t input_vertex_index = i >> 1;
++        for (uint32_t j = 0; j < key.interpolator_count; ++j) {
++          a.OpMov(dxbc::Dest::O(output_register_interpolators + j),
++                  dxbc::Src::V2D(input_vertex_index,
++                                 input_register_interpolators + j));
++        }
++        if (key.has_point_coordinates) {
++          a.OpMov(dxbc::Dest::O(output_register_point_coordinates, 0b0011),
++                  dxbc::Src::LF(0.0f));
++        }
++        dxbc::Src half_src(dxbc::Src::R(0, 0b01000000));
++        a.OpMAd(dxbc::Dest::R(0, 0b1100), (i & 1) ? half_src : -half_src,
++                dxbc::Src::V2D(input_vertex_index, input_register_position,
++                               dxbc::Src::kWWWW),
++                dxbc::Src::V2D(input_vertex_index, input_register_position,
++                               0b01000000));
++        a.OpMov(dxbc::Dest::O(output_register_position, 0b0011),
++                dxbc::Src::R(0, 0b1110));
++        a.OpMov(dxbc::Dest::O(output_register_position, 0b1100),
++                dxbc::Src::V2D(input_vertex_index, input_register_position));
++        for (uint32_t j = 0; j < input_clip_distance_count; j += 4) {
++          a.OpMov(
++              dxbc::Dest::O(output_register_clip_distances + (j >> 2),
++                            (UINT32_C(1) << std::min(
++                                 input_clip_distance_count - j, UINT32_C(4))) -
++                                1),
++              dxbc::Src::V2D(
++                  input_vertex_index,
++                  input_register_clip_and_cull_distances + (j >> 2)));
++        }
++        a.OpEmitStream(stream);
++      }
++      a.OpCutStream(stream);
++    } break;
++
+     case PipelineGeometryShader::kQuadList: {
+       // Build the triangle strip from the original quad vertices in the
+       // 0, 1, 3, 2 order (like specified for GL_QUAD_STRIP).
+@@ -2996,6 +3154,23 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
          state_desc.PS.pShaderBytecode = shaders::float24_truncate_ps;
          state_desc.PS.BytecodeLength = sizeof(shaders::float24_truncate_ps);
        }
@@ -23495,7 +24004,7 @@ index a81b19675..935201c7d 100644
      }
    }
  
-@@ -3037,6 +3095,26 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -3037,6 +3212,26 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
        description.depth_bias_slope_scaled *
        float(std::max(render_target_cache_.draw_resolution_scale_x(),
                       render_target_cache_.draw_resolution_scale_y()));
@@ -23522,7 +24031,7 @@ index a81b19675..935201c7d 100644
    state_desc.RasterizerState.DepthClipEnable =
        description.depth_clip ? TRUE : FALSE;
    uint32_t msaa_sample_count = uint32_t(1)
-@@ -3347,6 +3425,19 @@ void PipelineCache::CreationThread(size_t thread_index) {
+@@ -3347,6 +3542,19 @@ void PipelineCache::CreationThread(size_t thread_index) {
      {
        std::lock_guard<std::mutex> lock(creation_request_lock_);
        --creation_threads_busy_;
@@ -23543,7 +24052,7 @@ index a81b19675..935201c7d 100644
    }
  }
 diff --git a/src/xenia/gpu/d3d12/pipeline_cache.h b/src/xenia/gpu/d3d12/pipeline_cache.h
-index d1ede5ffa..ca9a567ea 100644
+index d1ede5ffa..d26c11338 100644
 --- a/src/xenia/gpu/d3d12/pipeline_cache.h
 +++ b/src/xenia/gpu/d3d12/pipeline_cache.h
 @@ -10,6 +10,8 @@
@@ -23573,7 +24082,63 @@ index d1ede5ffa..ca9a567ea 100644
  class PipelineCache {
   public:
    static constexpr size_t kLayoutUIDEmpty = 0;
-@@ -398,6 +411,12 @@ class PipelineCache {
+@@ -146,6 +159,8 @@ class PipelineCache {
+     kPointList,
+     kRectangleList,
+     kQuadList,
++    // Lines as quads one guest pixel thick, with resolution scaling only.
++    kLineList,
+   };
+ 
+   enum class PipelineCullMode : uint32_t {
+@@ -200,17 +215,17 @@ class PipelineCache {
+     // xenos::TessellationMode for a domain shader.
+     uint32_t primitive_topology_type_or_tessellation_mode : 2;  // 4
+     // Zero for non-kVertex host_vertex_shader_type.
+-    PipelineGeometryShader geometry_shader : 2;       // 6
+-    uint32_t fill_mode_wireframe : 1;                 // 7
+-    PipelineCullMode cull_mode : 2;                   // 9
+-    uint32_t front_counter_clockwise : 1;             // 10
+-    uint32_t depth_clip : 1;                          // 11
+-    xenos::MsaaSamples host_msaa_samples : 2;         // 13
+-    xenos::DepthRenderTargetFormat depth_format : 1;  // 14
+-    xenos::CompareFunction depth_func : 3;            // 17
+-    uint32_t depth_write : 1;                         // 18
+-    uint32_t stencil_enable : 1;                      // 19
+-    uint32_t stencil_read_mask : 8;                   // 27
++    PipelineGeometryShader geometry_shader : 3;       // 7
++    uint32_t fill_mode_wireframe : 1;                 // 8
++    PipelineCullMode cull_mode : 2;                   // 10
++    uint32_t front_counter_clockwise : 1;             // 11
++    uint32_t depth_clip : 1;                          // 12
++    xenos::MsaaSamples host_msaa_samples : 2;         // 14
++    xenos::DepthRenderTargetFormat depth_format : 1;  // 15
++    xenos::CompareFunction depth_func : 3;            // 18
++    uint32_t depth_write : 1;                         // 19
++    uint32_t stencil_enable : 1;                      // 20
++    uint32_t stencil_read_mask : 8;                   // 28
+ 
+     uint32_t stencil_write_mask : 8;                   // 8
+     xenos::StencilOp stencil_front_fail_op : 3;        // 11
+@@ -224,7 +239,7 @@ class PipelineCache {
+ 
+     PipelineRenderTarget render_targets[xenos::kMaxColorRenderTargets];
+ 
+-    static constexpr uint32_t kVersion = 0x20210425;
++    static constexpr uint32_t kVersion = 0x20261218;
+   });
+ 
+   XEPACKEDSTRUCT(PipelineStoredDescription, {
+@@ -243,7 +258,7 @@ class PipelineCache {
+   union GeometryShaderKey {
+     uint32_t key;
+     struct {
+-      PipelineGeometryShader type : 2;
++      PipelineGeometryShader type : 3;
+       uint32_t interpolator_count : 5;
+       uint32_t user_clip_plane_count : 3;
+       uint32_t user_clip_plane_cull : 1;
+@@ -398,6 +413,12 @@ class PipelineCache {
    std::unique_ptr<xe::threading::Thread> storage_write_thread_;
  
    // Pipeline creation threads.
@@ -23587,7 +24152,7 @@ index d1ede5ffa..ca9a567ea 100644
    void CreateQueuedPipelinesOnProcessorThread();
    std::mutex creation_request_lock_;
 diff --git a/src/xenia/gpu/dxbc_shader_translator.cc b/src/xenia/gpu/dxbc_shader_translator.cc
-index 96b7759e6..583044ffc 100644
+index 96b7759e6..f6b7f3730 100644
 --- a/src/xenia/gpu/dxbc_shader_translator.cc
 +++ b/src/xenia/gpu/dxbc_shader_translator.cc
 @@ -727,10 +727,32 @@ void DxbcShaderTranslator::StartPixelShader() {
@@ -23688,7 +24253,7 @@ index 64ee66b9b..333861899 100644
  
    // - Endian swap the words.
 diff --git a/src/xenia/gpu/graphics_system.cc b/src/xenia/gpu/graphics_system.cc
-index aa96166ef..34910fb86 100644
+index aa96166ef..c461feeaa 100644
 --- a/src/xenia/gpu/graphics_system.cc
 +++ b/src/xenia/gpu/graphics_system.cc
 @@ -9,6 +9,12 @@
@@ -23739,16 +24304,16 @@ index aa96166ef..34910fb86 100644
 +HANDLE dwg3_vblank_timer = nullptr;
 +#endif
 +std::atomic<int64_t> dwg3_last_flip_ns{0};
-+int64_t Dwg3NowNs() {
++int64_t FrNowNs() {
 +  return std::chrono::duration_cast<std::chrono::nanoseconds>(
 +             std::chrono::steady_clock::now().time_since_epoch())
 +      .count();
 +}
 +}  // namespace
 +
-+void Dwg3NoteSwap() {
++void FrNoteSwap() {
 +  static std::atomic<int64_t> last_swap_ns{0};
-+  int64_t now = Dwg3NowNs();
++  int64_t now = FrNowNs();
 +  int64_t last = last_swap_ns.exchange(now);
 +  if (last) {
 +    int64_t ms = (now - last + 500000) / 1000000;
@@ -23757,8 +24322,8 @@ index aa96166ef..34910fb86 100644
 +  }
 +}
 +
-+void Dwg3CpFlipWait(bool done) {
-+  int64_t now = Dwg3NowNs();
++void FrCpFlipWait(bool done) {
++  int64_t now = FrNowNs();
 +  if (done) {
 +    int64_t last = dwg3_last_flip_ns.exchange(now);
 +    if (last) {
@@ -23869,7 +24434,7 @@ index aa96166ef..34910fb86 100644
          uint64_t last_frame_time = Clock::QueryGuestTickCount();
          while (vsync_worker_running_) {
 diff --git a/src/xenia/gpu/graphics_system.h b/src/xenia/gpu/graphics_system.h
-index 8994b20bc..10e89e01e 100644
+index 8994b20bc..dcb765345 100644
 --- a/src/xenia/gpu/graphics_system.h
 +++ b/src/xenia/gpu/graphics_system.h
 @@ -34,6 +34,34 @@ class Emulator;
@@ -23893,7 +24458,7 @@ index 8994b20bc..10e89e01e 100644
 +// frames that covers (Direct3D 12 only).
 +extern std::atomic<uint64_t> dwg3_gpu_time_us[8];
 +extern std::atomic<uint64_t> dwg3_gpu_frames;
-+void Dwg3CpFlipWait(bool done);
++void FrCpFlipWait(bool done);
 +// Frame pacing: the time between the command processor's flips (when each
 +// frame is handed to the screen), in 1 ms bins (the last bin is 63 ms and
 +// longer), counted since the start.
@@ -23901,14 +24466,14 @@ index 8994b20bc..10e89e01e 100644
 +// The same for the swaps themselves (each new frame given to the host's
 +// presentation, IssueSwap).
 +extern std::atomic<uint32_t> dwg3_swap_interval_ms[64];
-+void Dwg3NoteSwap();
++void FrNoteSwap();
 +#endif
 +
  class CommandProcessor;
  
  class GraphicsSystem {
 diff --git a/src/xenia/gpu/render_target_cache.cc b/src/xenia/gpu/render_target_cache.cc
-index 5c070f14e..df85bc3b1 100644
+index 5c070f14e..f8c315022 100644
 --- a/src/xenia/gpu/render_target_cache.cc
 +++ b/src/xenia/gpu/render_target_cache.cc
 @@ -10,6 +10,7 @@
@@ -23957,7 +24522,7 @@ index 5c070f14e..df85bc3b1 100644
 +#if XE_WET_RUNTIME
 +// Whether a draw with stencil enabled can change the stencil buffer (a
 +// non-zero write mask and an operation other than keep, front or back).
-+bool Dwg3StencilWrites(const RegisterFile& regs,
++bool FrStencilWrites(const RegisterFile& regs,
 +                      reg::RB_DEPTHCONTROL depth_control) {
 +  if (!depth_control.stencil_enable) {
 +    return false;
@@ -24018,7 +24583,7 @@ index 5c070f14e..df85bc3b1 100644
 +    bool rt_writes = rt_bit_index != 0 ||
 +                     (normalized_depth_control.z_enable &&
 +                      normalized_depth_control.z_write_enable) ||
-+                     Dwg3StencilWrites(regs, normalized_depth_control);
++                     FrStencilWrites(regs, normalized_depth_control);
      ChangeOwnership(rt_keys[rt_bit_index], 0, rt_lengths_tiles[i],
                      interlock_barrier_only
                          ? nullptr
@@ -24033,7 +24598,7 @@ index 5c070f14e..df85bc3b1 100644
  }
  
 +#if XE_WET_RUNTIME
-+bool RenderTargetCache::Dwg3IsTileOwnedBy4x(uint32_t tile) const {
++bool RenderTargetCache::FrIsTileOwnedBy4x(uint32_t tile) const {
 +  tile &= xenos::kEdramTileCount - 1;
 +  auto it = ownership_ranges_.upper_bound(tile);
 +  if (it == ownership_ranges_.begin()) {
@@ -24140,7 +24705,7 @@ index 5c070f14e..df85bc3b1 100644
        if (host_depth_encoding_different) {
          it->second.GetHostDepthRenderTarget(dest.GetDepthFormat()) = dest;
 diff --git a/src/xenia/gpu/render_target_cache.h b/src/xenia/gpu/render_target_cache.h
-index 6adf4f364..247a6c229 100644
+index 6adf4f364..a276a5422 100644
 --- a/src/xenia/gpu/render_target_cache.h
 +++ b/src/xenia/gpu/render_target_cache.h
 @@ -10,6 +10,7 @@
@@ -24167,7 +24732,7 @@ index 6adf4f364..247a6c229 100644
 +extern std::atomic<uint64_t> dwg3_rt_copies_skipped;
 +extern std::atomic<uint64_t> dwg3_rt_tiles_skipped;
 +extern bool dwg3_rt_copy_skip;
-+bool Dwg3StencilWrites(const RegisterFile& regs,
++bool FrStencilWrites(const RegisterFile& regs,
 +                      reg::RB_DEPTHCONTROL depth_control);
 +#endif
  
@@ -24179,7 +24744,7 @@ index 6adf4f364..247a6c229 100644
  
 +#if XE_WET_RUNTIME
 +  // WET: whether the EDRAM tile was last drawn by a 4x MSAA render target.
-+  bool Dwg3IsTileOwnedBy4x(uint32_t tile) const;
++  bool FrIsTileOwnedBy4x(uint32_t tile) const;
 +#endif
 +
   protected:
@@ -24247,10 +24812,18 @@ index 50694fdfe..b7e2f7307 100644
      GlobalWatchCallback callback, void* callback_context) {
    GlobalWatch* watch = new GlobalWatch;
 diff --git a/src/xenia/gpu/shared_memory.h b/src/xenia/gpu/shared_memory.h
-index 23249236c..1b8fb309e 100644
+index 23249236c..141472c24 100644
 --- a/src/xenia/gpu/shared_memory.h
 +++ b/src/xenia/gpu/shared_memory.h
-@@ -32,6 +32,10 @@ class SharedMemory {
+@@ -26,12 +26,18 @@ namespace gpu {
+ // system page size granularity.
+ class SharedMemory {
+  public:
++  // DWG3: guest memory, for reading textures on the CPU.
++  Memory& dwg3_memory() const { return memory_; }
+   static constexpr uint32_t kBufferSizeLog2 = 29;
+   static constexpr uint32_t kBufferSize = 1 << kBufferSizeLog2;
+ 
    virtual ~SharedMemory();
    // Call in the implementation-specific ClearCache.
    virtual void ClearCache();
@@ -24296,7 +24869,7 @@ index e0fd8440d..15115f823 100644
                                    builder_->makeUintConstant(6)));
          {
 diff --git a/src/xenia/gpu/texture_cache.cc b/src/xenia/gpu/texture_cache.cc
-index 46820e2bb..2c87fc13a 100644
+index 46820e2bb..bd6e796f9 100644
 --- a/src/xenia/gpu/texture_cache.cc
 +++ b/src/xenia/gpu/texture_cache.cc
 @@ -11,7 +11,14 @@
@@ -24314,12 +24887,13 @@ index 46820e2bb..2c87fc13a 100644
  
  #include "xenia/base/assert.h"
  #include "xenia/base/clock.h"
-@@ -73,6 +80,15 @@ DEFINE_uint32(
+@@ -73,6 +80,16 @@ DEFINE_uint32(
  namespace xe {
  namespace gpu {
  
 +#if XE_WET_RUNTIME
 +extern void (*dwg3_log_hook)(const char* text);
++extern std::atomic<bool> dwg3_texture_hd_refresh;
 +#endif
 +
 +#if XE_WET_RUNTIME
@@ -24330,7 +24904,7 @@ index 46820e2bb..2c87fc13a 100644
  const TextureCache::LoadShaderInfo
      TextureCache::load_shader_info_[kLoadShaderCount] = {
          {1, 4},   // k8bpb
-@@ -236,8 +252,33 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
+@@ -236,8 +253,33 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
    }
    start_unscaled &= 0x1FFFFFFF;
    length_unscaled = std::min(length_unscaled, 0x20000000 - start_unscaled);
@@ -24364,12 +24938,12 @@ index 46820e2bb..2c87fc13a 100644
      uint32_t page_first = start_unscaled >> 12;
      uint32_t page_last = (start_unscaled + length_unscaled - 1) >> 12;
      uint32_t block_first = page_first >> 5;
-@@ -261,6 +302,28 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
+@@ -261,6 +303,28 @@ void TextureCache::MarkRangeAsResolved(uint32_t start_unscaled,
    shared_memory().RangeWrittenByGpu(start_unscaled, length_unscaled);
  }
  
 +#if XE_WET_RUNTIME
-+bool TextureCache::Dwg3ResolvedSince(uint64_t since_seq, uint32_t base,
++bool TextureCache::FrResolvedSince(uint64_t since_seq, uint32_t base,
 +                                    uint32_t size, uint32_t& lo,
 +                                    uint32_t& hi) const {
 +  if (dwg3_resolve_seq_ - since_seq > kWetResolveLogSize) {
@@ -24379,7 +24953,7 @@ index 46820e2bb..2c87fc13a 100644
 +  lo = UINT32_MAX;
 +  hi = 0;
 +  for (uint64_t seq = since_seq + 1; seq <= dwg3_resolve_seq_; ++seq) {
-+    const Dwg3ResolveRange& range = dwg3_resolve_log_[seq % kWetResolveLogSize];
++    const FrResolveRange& range = dwg3_resolve_log_[seq % kWetResolveLogSize];
 +    if (range.seq != seq || range.end <= base || range.start >= end) {
 +      continue;
 +    }
@@ -24393,7 +24967,40 @@ index 46820e2bb..2c87fc13a 100644
  uint32_t TextureCache::GuestToHostSwizzle(uint32_t guest_swizzle,
                                            uint32_t host_format_swizzle) {
    uint32_t host_swizzle = 0;
-@@ -558,6 +621,55 @@ TextureCache::Texture* TextureCache::FindOrCreateTexture(TextureKey key) {
+@@ -283,6 +347,15 @@ uint32_t TextureCache::GuestToHostSwizzle(uint32_t guest_swizzle,
+ void TextureCache::RequestTextures(uint32_t used_texture_mask) {
+   const auto& regs = register_file();
+ 
++  if (dwg3_texture_hd_refresh.exchange(false)) {
++    auto global_lock = global_critical_region_.Acquire();
++    for (auto& texture_pair : textures_) {
++      if (texture_pair.second->dwg3_hd_scale) {
++        texture_pair.second->Dwg3Outdate(global_lock);
++        texture_became_outdated_.store(true, std::memory_order_release);
++      }
++    }
++  }
+   if (texture_became_outdated_.exchange(false, std::memory_order_acquire)) {
+     // A texture has become outdated - make sure whether textures are outdated
+     // is rechecked in this draw and in subsequent ones to reload the new data
+@@ -527,6 +600,16 @@ void TextureCache::Texture::WatchCallback(
+   }
+ }
+ 
++void TextureCache::Texture::Dwg3Outdate(
++    [[maybe_unused]] const std::unique_lock<std::recursive_mutex>&
++        global_lock) {
++  if (base_watch_handle_ != nullptr) {
++    texture_cache().shared_memory().UnwatchMemoryRange(base_watch_handle_);
++    base_watch_handle_ = nullptr;
++  }
++  base_outdated_ = true;
++}
++
+ void TextureCache::WatchCallback(
+     const std::unique_lock<std::recursive_mutex>& global_lock, void* context,
+     void* data, uint64_t argument, bool invalidated_by_gpu) {
+@@ -558,6 +641,55 @@ TextureCache::Texture* TextureCache::FindOrCreateTexture(TextureKey key) {
               scaled_resolve_guest_layout.mips_total_extent_bytes))) {
        key.scaled_resolve = 1;
      }
@@ -24449,7 +25056,7 @@ index 46820e2bb..2c87fc13a 100644
    }
  
    uint32_t host_width = key.GetWidth();
-@@ -675,6 +787,65 @@ bool TextureCache::LoadTextureData(Texture& texture) {
+@@ -675,6 +807,65 @@ bool TextureCache::LoadTextureData(Texture& texture) {
  
    texture.LogAction("Loaded");
  
@@ -24515,7 +25122,7 @@ index 46820e2bb..2c87fc13a 100644
    return true;
  }
  
-@@ -867,6 +1038,59 @@ void TextureCache::ScaledResolveGlobalWatchCallback(
+@@ -867,6 +1058,59 @@ void TextureCache::ScaledResolveGlobalWatchCallback(
      // Resolves themselves do exactly the opposite of what this should do.
      return;
    }
@@ -24576,7 +25183,7 @@ index 46820e2bb..2c87fc13a 100644
    // invalidated by their shared memory watches.
    uint32_t resolve_page_first = address_first >> 12;
 diff --git a/src/xenia/gpu/texture_cache.h b/src/xenia/gpu/texture_cache.h
-index c892eee32..1a11595c3 100644
+index c892eee32..b4493472a 100644
 --- a/src/xenia/gpu/texture_cache.h
 +++ b/src/xenia/gpu/texture_cache.h
 @@ -16,6 +16,7 @@
@@ -24610,11 +25217,11 @@ index c892eee32..1a11595c3 100644
 +  // texture whose base was only partly overwritten since it was last loaded
 +  // can reload just the affected rows (the game writes a 320x184 depth image
 +  // over the start of its 1280x720 one, which used to reload all of it).
-+  uint64_t Dwg3ResolveSequence() const { return dwg3_resolve_seq_; }
++  uint64_t FrResolveSequence() const { return dwg3_resolve_seq_; }
 +  // Byte range [lo, hi), relative to base, covering everything resolved into
 +  // [base, base + size) after since_seq. False if nothing was, or if the
 +  // record doesn't go back that far.
-+  bool Dwg3ResolvedSince(uint64_t since_seq, uint32_t base, uint32_t size,
++  bool FrResolvedSince(uint64_t since_seq, uint32_t base, uint32_t size,
 +                        uint32_t& lo, uint32_t& hi) const;
 +#endif
    // Ensures the memory backing the range in the scaled resolve address space is
@@ -24626,7 +25233,7 @@ index c892eee32..1a11595c3 100644
   protected:
 +#if XE_WET_RUNTIME
 +  // WET: for the swap texture fallback (D3D12TextureCache::RequestSwapTexture).
-+  bool Dwg3IsRangeScaledResolved(uint32_t start_unscaled,
++  bool FrIsRangeScaledResolved(uint32_t start_unscaled,
 +                                uint32_t length_unscaled) {
 +    return IsRangeScaledResolved(start_unscaled, length_unscaled);
 +  }
@@ -24634,13 +25241,25 @@ index c892eee32..1a11595c3 100644
    struct TextureKey {
      // Dimensions minus 1 are stored similarly to how they're stored in fetch
      // constants so fewer bits can be used, while the maximum size (8192 for 2D)
-@@ -241,6 +268,13 @@ class TextureCache {
+@@ -233,6 +260,11 @@ class TextureCache {
+     void WatchCallback(
+         const std::unique_lock<std::recursive_mutex>& global_lock, bool is_mip);
+ 
++    // DWG3: the host texture is an HD replacement, this many times larger.
++    uint32_t dwg3_hd_scale = 0;
++    // Load the base level again though its memory hasn't changed.
++    void Dwg3Outdate(const std::unique_lock<std::recursive_mutex>& global_lock);
++
+     // For LRU caching - updates the last usage frame and moves the texture to
+     // the end of the usage queue. Must be called any time the texture is
+     // referenced by any GPU work in the implementation to make sure it's not
+@@ -241,6 +273,13 @@ class TextureCache {
  
      void LogAction(const char* action) const;
  
 +#if XE_WET_RUNTIME
 +    // Resolve sequence number when the base was last loaded (see
-+    // Dwg3ResolvedSince), and whether it has been loaded at all.
++    // FrResolvedSince), and whether it has been loaded at all.
 +    uint64_t dwg3_loaded_resolve_seq_ = 0;
 +    bool dwg3_base_loaded_ = false;
 +#endif
@@ -24648,25 +25267,25 @@ index c892eee32..1a11595c3 100644
     protected:
      explicit Texture(TextureCache& texture_cache, const TextureKey& key);
  
-@@ -551,6 +585,17 @@ class TextureCache {
+@@ -551,6 +590,17 @@ class TextureCache {
    // implementation to update the internal dependencies of the binding.
    virtual void UpdateTextureBindingsImpl(uint32_t fetch_constant_mask) {}
  
 +#if XE_WET_RUNTIME
 + private:
-+  struct Dwg3ResolveRange {
++  struct FrResolveRange {
 +    uint64_t seq;
 +    uint32_t start, end;
 +  };
 +  static constexpr uint32_t kWetResolveLogSize = 256;
-+  Dwg3ResolveRange dwg3_resolve_log_[kWetResolveLogSize] = {};
++  FrResolveRange dwg3_resolve_log_[kWetResolveLogSize] = {};
 +  uint64_t dwg3_resolve_seq_ = 0;
 +#endif
 +
   private:
    void UpdateTexturesTotalHostMemoryUsage(uint64_t add, uint64_t subtract);
  
-@@ -594,6 +639,26 @@ class TextureCache {
+@@ -594,6 +644,26 @@ class TextureCache {
    uint64_t current_submission_index_ = 0;
    uint64_t current_submission_time_ = 0;
  
@@ -24685,8 +25304,8 @@ index c892eee32..1a11595c3 100644
 +  uint32_t dwg3_scaled_key_drops_ = 0;
 +
 + public:
-+  uint32_t Dwg3ScaledFallbacks() const { return dwg3_scaled_fallbacks_; }
-+  uint32_t Dwg3ScaledKeyDrops() const { return dwg3_scaled_key_drops_; }
++  uint32_t FrScaledFallbacks() const { return dwg3_scaled_fallbacks_; }
++  uint32_t FrScaledKeyDrops() const { return dwg3_scaled_key_drops_; }
 +
 + private:
 +#endif
@@ -24694,7 +25313,7 @@ index c892eee32..1a11595c3 100644
        textures_;
  
 diff --git a/src/xenia/gpu/vulkan/vulkan_command_processor.cc b/src/xenia/gpu/vulkan/vulkan_command_processor.cc
-index 7df306c12..eac1bbde9 100644
+index 7df306c12..1243ec8f6 100644
 --- a/src/xenia/gpu/vulkan/vulkan_command_processor.cc
 +++ b/src/xenia/gpu/vulkan/vulkan_command_processor.cc
 @@ -1258,7 +1258,13 @@ void VulkanCommandProcessor::IssueSwap(uint32_t frontbuffer_ptr,
@@ -24718,7 +25337,7 @@ index 7df306c12..eac1bbde9 100644
        // This draw has no effect.
 +#if XE_WET_RUNTIME
 +      if (dwg3_draw_trace_frames > 0)
-+        Dwg3TraceSkip(*vertex_shader, "no rasterization", index_count);
++        FrTraceSkip(*vertex_shader, "no rasterization", index_count);
 +#endif
        return true;
      }
@@ -24729,7 +25348,7 @@ index 7df306c12..eac1bbde9 100644
        // Nothing to draw.
 +#if XE_WET_RUNTIME
 +      if (dwg3_draw_trace_frames > 0)
-+        Dwg3TraceSkip(*vertex_shader, "no host vertices", index_count);
++        FrTraceSkip(*vertex_shader, "no host vertices", index_count);
 +#endif
        return true;
      }
@@ -24739,7 +25358,7 @@ index 7df306c12..eac1bbde9 100644
        normalized_depth_control, false, host_render_targets_used,
        pixel_shader && pixel_shader->writes_depth(), viewport_info);
 +#if XE_WET_RUNTIME
-+  if (float squeeze = Dwg3HudSqueeze(pixel_shader, dwg3_swap_count());
++  if (float squeeze = FrHudSqueeze(pixel_shader, dwg3_swap_count());
 +      squeeze != 1.0f) {
 +    viewport_info.ndc_scale[0] *= squeeze;
 +    viewport_info.ndc_offset[0] *= squeeze;
@@ -24754,9 +25373,9 @@ index 7df306c12..eac1bbde9 100644
    }
 +#if XE_WET_RUNTIME
 +  if (dwg3_draw_trace_frames > 0)
-+    Dwg3TraceDraw(regs, *memory_, *vertex_shader, pixel_shader,
++    FrTraceDraw(regs, *memory_, *vertex_shader, pixel_shader,
 +                 uint32_t(prim_type), index_count, index_buffer_info != nullptr);
-+  Dwg3CheckTextures(regs, *memory_, pixel_shader);
++  FrCheckTextures(regs, *memory_, pixel_shader);
 +#endif
  
    // Synchronize the memory pages backing memory scatter export streams, and
@@ -24767,7 +25386,7 @@ index 7df306c12..eac1bbde9 100644
  
 +#if XE_WET_RUNTIME
 +  if (dwg3_draw_trace_frames > 0)
-+    Dwg3TraceState(regs, primitive_processing_result.host_draw_vertex_count);
++    FrTraceState(regs, primitive_processing_result.host_draw_vertex_count);
 +#endif
 +
    return true;
@@ -24784,7 +25403,7 @@ index c52875ec6..79fb0afe7 100644
 +#if XE_WET_RUNTIME
 +  if (aniso_filter == xenos::AnisoFilter::kDisabled && parameters.min_linear &&
 +      parameters.mip_linear &&
-+      Dwg3ForceAniso(fetch, xenos::TextureFilter::kLinear,
++      FrForceAniso(fetch, xenos::TextureFilter::kLinear,
 +                    xenos::TextureFilter::kLinear))
 +    aniso_filter = xenos::AnisoFilter::kMax_16_1;
 +#endif
@@ -24809,7 +25428,7 @@ index 98eb495da..3803cb13d 100644
  
  #endif  // XENIA_UI_D3D12_D3D12_API_H_
 diff --git a/src/xenia/ui/d3d12/d3d12_presenter.cc b/src/xenia/ui/d3d12/d3d12_presenter.cc
-index 337cbd922..bacab2a22 100644
+index 337cbd922..bae2722a5 100644
 --- a/src/xenia/ui/d3d12/d3d12_presenter.cc
 +++ b/src/xenia/ui/d3d12/d3d12_presenter.cc
 @@ -21,6 +21,9 @@
@@ -24873,11 +25492,15 @@ index 337cbd922..bacab2a22 100644
      for (uint32_t i = 0; i < PaintContext::kSwapChainBufferCount; ++i) {
        if (FAILED(paint_context_.swap_chain->GetBuffer(
                i, IID_PPV_ARGS(&paint_context_.swap_chain_buffers[i])))) {
-@@ -456,11 +483,39 @@ void D3D12Presenter::PaintContext::DestroySwapChain() {
+@@ -456,11 +483,93 @@ void D3D12Presenter::PaintContext::DestroySwapChain() {
      swap_chain_buffer_ref.Reset();
    }
    swap_chain.Reset();
 +#if XE_WET_RUNTIME
++  dwg3_repeat_image.Reset();
++  dwg3_latency_debt = false;
++  dwg3_new_frames.clear();
++  dwg3_last_shown_qpc = 0;
 +  if (swap_chain_latency_waitable) {
 +    CloseHandle(swap_chain_latency_waitable);
 +    swap_chain_latency_waitable = nullptr;
@@ -24889,13 +25512,62 @@ index 337cbd922..bacab2a22 100644
  }
  
 +#if XE_WET_RUNTIME
-+bool D3D12Presenter::Dwg3PresentQueueHasRoom() {
++void D3D12Presenter::FrNoteShownFrames() {
++  // How long each game frame stayed on the screen: the time between the
++  // refreshes at which it and the next one first appeared.
++  DXGI_FRAME_STATISTICS stats;
++  const int64_t period_ns =
++      xe::ui::dwg3_display_period_ns.load(std::memory_order_relaxed);
++  if (!period_ns || !paint_context_.swap_chain ||
++      FAILED(paint_context_.swap_chain->GetFrameStatistics(&stats))) {
++    return;
++  }
++  auto& frames = paint_context_.dwg3_new_frames;
++  bool missed = false;
++  int64_t shown_qpc = stats.SyncQPCTime.QuadPart;
++  LARGE_INTEGER frequency;
++  QueryPerformanceFrequency(&frequency);
++  if (!frames.empty() && stats.PresentCount == frames.front() + 1 &&
++      (frames.size() < 2 || frames[1] != stats.PresentCount) &&
++      xe::ui::dwg3_present_interval.load(std::memory_order_relaxed) > 4) {
++    // The second present of a long frame: it came up 4 refreshes before.
++    --stats.PresentCount;
++    shown_qpc -= int64_t(double(period_ns) * 4 / 1e9 * frequency.QuadPart);
++  }
++  while (!frames.empty() && int32_t(stats.PresentCount - frames.front()) > 0) {
++    frames.pop_front();  // shown and gone between two looks
++    missed = true;
++  }
++  if (missed) {
++    paint_context_.dwg3_last_shown_qpc = 0;
++  }
++  if (frames.empty() || frames.front() != stats.PresentCount) {
++    return;
++  }
++  frames.pop_front();
++  int64_t last = paint_context_.dwg3_last_shown_qpc;
++  paint_context_.dwg3_last_shown_qpc = shown_qpc;
++  if (last) {
++    double refreshes = double(shown_qpc - last) * 1e9 /
++                       double(frequency.QuadPart) / double(period_ns);
++    xe::ui::dwg3_shown_refreshes[std::clamp(int(refreshes + 0.5), 0, 63)]
++        .fetch_add(1, std::memory_order_relaxed);
++  }
++}
++
++bool D3D12Presenter::FrPresentQueueHasRoom() {
++  FrNoteShownFrames();
 +  HANDLE waitable = paint_context_.swap_chain_latency_waitable;
 +  if (!waitable) {
 +    return true;
 +  }
 +  auto now = std::chrono::steady_clock::now();
-+  if (WaitForSingleObject(waitable, 0) == WAIT_OBJECT_0) {
++  if (paint_context_.dwg3_latency_debt &&
++      WaitForSingleObject(waitable, 0) == WAIT_OBJECT_0) {
++    paint_context_.dwg3_latency_debt = false;
++  }
++  if (!paint_context_.dwg3_latency_debt &&
++      WaitForSingleObject(waitable, 0) == WAIT_OBJECT_0) {
 +    paint_context_.swap_chain_latency_last_room = now;
 +    return true;
 +  }
@@ -24904,6 +25576,7 @@ index 337cbd922..bacab2a22 100644
 +  if (now - paint_context_.swap_chain_latency_last_room >
 +      std::chrono::milliseconds(200)) {
 +    paint_context_.swap_chain_latency_last_room = now;
++    paint_context_.dwg3_latency_debt = false;
 +    return true;
 +  }
 +  return false;
@@ -24913,7 +25586,7 @@ index 337cbd922..bacab2a22 100644
  Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
      bool execute_ui_drawers) {
    // Begin the command list with the command allocator not currently potentially
-@@ -892,6 +947,12 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
+@@ -892,6 +1001,12 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
            default:
              break;
          }
@@ -24926,23 +25599,122 @@ index 337cbd922..bacab2a22 100644
          if (effect_constants_size) {
            command_list->SetGraphicsRoot32BitConstants(
                UINT(GuestOutputPaintRootParameter::kEffectConstants),
-@@ -1084,10 +1145,25 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
+@@ -1054,6 +1169,61 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
+     ExecuteUIDrawersFromUIThread(ui_draw_context);
+   }
+ 
++#if XE_WET_RUNTIME
++  // A present holds the screen for 4 refreshes at most, so a frame that stays
++  // longer (30 FPS at 240 Hz: 8) is kept here and presented a second time.
++  const uint32_t dwg3_hold =
++      paint_context_.swap_chain_latency_waitable
++          ? std::min<uint32_t>(
++                xe::ui::dwg3_present_interval.load(std::memory_order_relaxed), 8)
++          : 0;
++  auto dwg3_transition = [](ID3D12GraphicsCommandList* list,
++                           ID3D12Resource* resource,
++                           D3D12_RESOURCE_STATES before,
++                           D3D12_RESOURCE_STATES after) {
++    D3D12_RESOURCE_BARRIER barrier = {};
++    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
++    barrier.Transition.pResource = resource;
++    barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
++    barrier.Transition.StateBefore = before;
++    barrier.Transition.StateAfter = after;
++    list->ResourceBarrier(1, &barrier);
++  };
++  bool dwg3_repeat = false;
++  if (dwg3_hold > 4) {
++    D3D12_RESOURCE_DESC desc = back_buffer->GetDesc();
++    if (paint_context_.dwg3_repeat_image) {
++      D3D12_RESOURCE_DESC have = paint_context_.dwg3_repeat_image->GetDesc();
++      if (have.Width != desc.Width || have.Height != desc.Height) {
++        paint_context_.paint_completion_timeline
++            ->AwaitAllSubmissions();
++        paint_context_.dwg3_repeat_image.Reset();
++      }
++    }
++    if (!paint_context_.dwg3_repeat_image) {
++      D3D12_HEAP_PROPERTIES heap = {};
++      heap.Type = D3D12_HEAP_TYPE_DEFAULT;
++      desc.Flags = D3D12_RESOURCE_FLAG_NONE;
++      provider_.GetDevice()->CreateCommittedResource(
++          &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_SOURCE,
++          nullptr, IID_PPV_ARGS(&paint_context_.dwg3_repeat_image));
++    }
++    if (ID3D12Resource* repeat = paint_context_.dwg3_repeat_image.Get()) {
++      dwg3_repeat = true;
++      dwg3_transition(command_list, back_buffer,
++                     D3D12_RESOURCE_STATE_RENDER_TARGET,
++                     D3D12_RESOURCE_STATE_COPY_SOURCE);
++      dwg3_transition(command_list, repeat, D3D12_RESOURCE_STATE_COPY_SOURCE,
++                     D3D12_RESOURCE_STATE_COPY_DEST);
++      command_list->CopyResource(repeat, back_buffer);
++      dwg3_transition(command_list, repeat, D3D12_RESOURCE_STATE_COPY_DEST,
++                     D3D12_RESOURCE_STATE_COPY_SOURCE);
++      dwg3_transition(command_list, back_buffer,
++                     D3D12_RESOURCE_STATE_COPY_SOURCE,
++                     D3D12_RESOURCE_STATE_RENDER_TARGET);
++    }
++  }
++#endif
+   // End drawing to the back buffer.
+   D3D12_RESOURCE_BARRIER barrier_rtv_to_present;
+   barrier_rtv_to_present.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+@@ -1084,10 +1254,62 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
    // fullscreen is ever used in, the allow tearing flag must not be passed in
    // fullscreen, but DXGI fullscreen is largely unneeded with the flip
    // presentation model used in Direct3D 12).
 +#if XE_WET_RUNTIME
 +  // Frame pacing: show the frame for exactly N refreshes (see
 +  // dwg3_present_interval). Not with the tearing flag, which needs interval 0.
-+  uint32_t dwg3_interval = std::min<uint32_t>(
-+      xe::ui::dwg3_present_interval.load(std::memory_order_relaxed), 4);
++  uint32_t dwg3_interval = std::min<uint32_t>(dwg3_hold, 4);
 +  HRESULT present_result =
-+      dwg3_interval && paint_context_.swap_chain_latency_waitable  // V-Sync swap chain (startup) only
++      dwg3_interval  // V-Sync swap chain (startup) only
 +          ? paint_context_.swap_chain->Present(dwg3_interval, 0)
 +          : paint_context_.swap_chain->Present(
 +                0, DXGI_PRESENT_RESTART |
 +                       (paint_context_.swap_chain_allows_tearing
 +                            ? DXGI_PRESENT_ALLOW_TEARING
 +                            : 0));
++  if (dwg3_painted_new_frame_ && SUCCEEDED(present_result)) {
++    dwg3_painted_new_frame_ = false;
++    UINT id;
++    if (SUCCEEDED(paint_context_.swap_chain->GetLastPresentCount(&id))) {
++      paint_context_.dwg3_new_frames.push_back(id);
++    }
++  }
++  if (dwg3_repeat && SUCCEEDED(present_result)) {
++    paint_context_.present_completion_timeline->SignalAndAdvance(direct_queue);
++    const uint64_t submission =
++        paint_context_.paint_completion_timeline->GetUpcomingSubmission();
++    const uint64_t allocators =
++        uint64_t(paint_context_.command_allocators.size());
++    paint_context_.paint_completion_timeline
++        ->AwaitMaxSubmissionsPendingAndUpdateCompleted(allocators);
++    ID3D12CommandAllocator* allocator =
++        paint_context_.command_allocators[submission % allocators].Get();
++    allocator->Reset();
++    command_list->Reset(allocator, nullptr);
++    ID3D12Resource* next =
++        paint_context_
++            .swap_chain_buffers[paint_context_.swap_chain
++                                    ->GetCurrentBackBufferIndex()]
++            .Get();
++    dwg3_transition(command_list, next, D3D12_RESOURCE_STATE_PRESENT,
++                   D3D12_RESOURCE_STATE_COPY_DEST);
++    command_list->CopyResource(next, paint_context_.dwg3_repeat_image.Get());
++    dwg3_transition(command_list, next, D3D12_RESOURCE_STATE_COPY_DEST,
++                   D3D12_RESOURCE_STATE_PRESENT);
++    command_list->Close();
++    direct_queue->ExecuteCommandLists(1, &execute_command_list);
++    paint_context_.paint_completion_timeline->SignalAndAdvance(direct_queue);
++    present_result = paint_context_.swap_chain->Present(dwg3_hold - 4, 0);
++    paint_context_.dwg3_latency_debt =
++        WaitForSingleObject(paint_context_.swap_chain_latency_waitable, 0) !=
++        WAIT_OBJECT_0;
++  }
++  FrNoteShownFrames();
 +#else
    HRESULT present_result = paint_context_.swap_chain->Present(
        0, DXGI_PRESENT_RESTART | (paint_context_.swap_chain_allows_tearing
@@ -24952,7 +25724,7 @@ index 337cbd922..bacab2a22 100644
    // Even if presentation has failed, work might have been enqueued anyway
    // internally before the failure according to Jesse Natalie from the DirectX
    // Discord server.
-@@ -1365,6 +1441,20 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
+@@ -1365,6 +1587,20 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
          guest_output_paint_pipeline_desc.PS.BytecodeLength =
              sizeof(shaders::guest_output_ffx_fsr_rcas_dither_ps);
          break;
@@ -24973,7 +25745,7 @@ index 337cbd922..bacab2a22 100644
        default:
          // Not supported by this implementation.
          continue;
-@@ -1383,6 +1473,12 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
+@@ -1383,6 +1619,12 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
              "D3D12Presenter: Failed to create the guest output painting "
              "pipeline for effect {} writing to an intermediate texture",
              i);
@@ -24986,7 +25758,7 @@ index 337cbd922..bacab2a22 100644
          return false;
        }
      }
-@@ -1395,6 +1491,12 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
+@@ -1395,6 +1637,12 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
              "D3D12Presenter: Failed to create the guest output painting "
              "pipeline for effect {} writing to a swap chain buffer",
              i);
@@ -25000,18 +25772,19 @@ index 337cbd922..bacab2a22 100644
        }
      }
 diff --git a/src/xenia/ui/d3d12/d3d12_presenter.h b/src/xenia/ui/d3d12/d3d12_presenter.h
-index a02a7e5b6..da10a5255 100644
+index a02a7e5b6..70b077413 100644
 --- a/src/xenia/ui/d3d12/d3d12_presenter.h
 +++ b/src/xenia/ui/d3d12/d3d12_presenter.h
-@@ -11,6 +11,7 @@
+@@ -11,6 +11,8 @@
  #define XENIA_UI_D3D12_D3D12_PRESENTER_H_
  
  #include <array>
++#include <deque>
 +#include <chrono>
  #include <cstdint>
  #include <memory>
  #include <utility>
-@@ -102,6 +103,10 @@ class D3D12Presenter final : public Presenter {
+@@ -102,6 +104,10 @@ class D3D12Presenter final : public Presenter {
  
    bool CaptureGuestOutput(RawImage& image_out) override;
  
@@ -25022,12 +25795,13 @@ index a02a7e5b6..da10a5255 100644
    void AwaitUISubmissionCompletionFromUIThread(uint64_t submission_index) {
      ui_completion_timeline_->AwaitSubmissionAndUpdateCompleted(
          submission_index);
-@@ -121,8 +126,14 @@ class D3D12Presenter final : public Presenter {
+@@ -121,8 +127,15 @@ class D3D12Presenter final : public Presenter {
        bool& is_8bpc_out) override;
  
    PaintResult PaintAndPresentImpl(bool execute_ui_drawers) override;
 +#if XE_WET_RUNTIME
-+  bool Dwg3PresentQueueHasRoom() override;
++  bool FrPresentQueueHasRoom() override;
++  void FrNoteShownFrames();
 +#endif
  
   private:
@@ -25037,7 +25811,7 @@ index a02a7e5b6..da10a5255 100644
    struct GuestOutputPaintRectangleConstants {
      union {
        struct {
-@@ -175,6 +186,11 @@ class D3D12Presenter final : public Presenter {
+@@ -175,6 +188,11 @@ class D3D12Presenter final : public Presenter {
        case GuestOutputPaintEffect::kFsrRcas:
        case GuestOutputPaintEffect::kFsrRcasDither:
          return kGuestOutputPaintRootSignatureIndexFsrRcas;
@@ -25049,7 +25823,7 @@ index a02a7e5b6..da10a5255 100644
        default:
          assert_unhandled_case(effect);
          return kGuestOutputPaintRootSignatureCount;
-@@ -280,6 +296,12 @@ class D3D12Presenter final : public Presenter {
+@@ -280,6 +298,20 @@ class D3D12Presenter final : public Presenter {
      uint32_t swap_chain_height = 0;
      bool swap_chain_allows_tearing = false;
      Microsoft::WRL::ComPtr<IDXGISwapChain3> swap_chain;
@@ -25058,6 +25832,14 @@ index a02a7e5b6..da10a5255 100644
 +    // while the present queue has room, at most 2 frames queued.
 +    HANDLE swap_chain_latency_waitable = nullptr;
 +    std::chrono::steady_clock::time_point swap_chain_latency_last_room{};
++    // Frames shown for more than 4 refreshes are presented twice (see
++    // dwg3_present_interval): the picture to repeat, and whether the second
++    // present still has to be paid for with a latency wait.
++    Microsoft::WRL::ComPtr<ID3D12Resource> dwg3_repeat_image;
++    bool dwg3_latency_debt = false;
++    // Presents that brought a new game frame and haven't been seen on screen.
++    std::deque<UINT> dwg3_new_frames;
++    int64_t dwg3_last_shown_qpc = 0;
 +#endif
      std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount>
          swap_chain_buffers;
@@ -25126,7 +25908,7 @@ index 287b64cb8..b25a89396 100644
  
 diff --git a/src/xenia/ui/d3d12/dwg3_nis.h b/src/xenia/ui/d3d12/dwg3_nis.h
 new file mode 100644
-index 000000000..69d7d904e
+index 000000000..be39c7219
 --- /dev/null
 +++ b/src/xenia/ui/d3d12/dwg3_nis.h
 @@ -0,0 +1,450 @@
@@ -25581,7 +26363,7 @@ index 000000000..69d7d904e
 +
 +#endif  // XENIA_UI_D3D12_WET_NIS_H_
 diff --git a/src/xenia/ui/presenter.cc b/src/xenia/ui/presenter.cc
-index ab28ca4b4..0a7d2385a 100644
+index ab28ca4b4..35c47a9cd 100644
 --- a/src/xenia/ui/presenter.cc
 +++ b/src/xenia/ui/presenter.cc
 @@ -10,6 +10,7 @@
@@ -25592,7 +26374,7 @@ index ab28ca4b4..0a7d2385a 100644
  #include <utility>
  
  #include "xenia/base/assert.h"
-@@ -71,6 +72,17 @@ DEFINE_int32(
+@@ -71,6 +72,19 @@ DEFINE_int32(
      "maintain aspect ratio without letterboxing or stretching.",
      "Display");
  
@@ -25603,6 +26385,8 @@ index ab28ca4b4..0a7d2385a 100644
 +}  // namespace gpu
 +namespace ui {
 +std::atomic<uint32_t> dwg3_present_interval{0};
++std::atomic<int64_t> dwg3_display_period_ns{0};
++std::atomic<uint32_t> dwg3_shown_refreshes[64] = {};
 +}  // namespace ui
 +}  // namespace xe
 +#endif
@@ -25610,7 +26394,7 @@ index ab28ca4b4..0a7d2385a 100644
  namespace xe {
  namespace ui {
  
-@@ -249,6 +261,28 @@ void Presenter::PaintFromUIThread(bool force_paint) {
+@@ -249,6 +263,28 @@ void Presenter::PaintFromUIThread(bool force_paint) {
    if (ui_thread_paint_requested_.exchange(false, std::memory_order_relaxed)) {
      do_paint = true;
    }
@@ -25631,7 +26415,7 @@ index ab28ca4b4..0a7d2385a 100644
 +    bool new_frame = (acquired_and_ready & 3) != (acquired_and_ready >> 2);
 +    bool stale = std::chrono::steady_clock::now() - dwg3_last_paint_ >
 +                 std::chrono::milliseconds(50);
-+    if ((!new_frame && !stale) || !Dwg3PresentQueueHasRoom()) {
++    if ((!new_frame && !stale) || !FrPresentQueueHasRoom()) {
 +      do_paint = false;
 +    }
 +  }
@@ -25639,7 +26423,7 @@ index ab28ca4b4..0a7d2385a 100644
    PaintResult paint_result = PaintResult::kNotPresented;
    bool request_repaint_at_tick = false;
    bool request_repaint_immediately = false;
-@@ -286,6 +320,9 @@ void Presenter::PaintFromUIThread(bool force_paint) {
+@@ -286,6 +322,9 @@ void Presenter::PaintFromUIThread(bool force_paint) {
        WaitForUITickFromUIThread();
  
        paint_result = PaintAndPresent(draw_ui);
@@ -25649,7 +26433,7 @@ index ab28ca4b4..0a7d2385a 100644
        if (surface_paint_connection_state_ ==
            SurfacePaintConnectionState::kConnectedOutdated) {
          // Request another PaintFromUIThread which will try to recover from the
-@@ -490,6 +527,13 @@ void Presenter::SetGuestOutputPaintConfigFromUIThread(
+@@ -490,6 +529,13 @@ void Presenter::SetGuestOutputPaintConfigFromUIThread(
      modified = true;
      request_repaint = true;
    }
@@ -25663,7 +26447,19 @@ index ab28ca4b4..0a7d2385a 100644
    if (modified) {
      {
        std::unique_lock<std::mutex> config_lock(
-@@ -645,6 +689,26 @@ std::unique_lock<std::mutex> Presenter::ConsumeGuestOutput(
+@@ -627,6 +673,11 @@ std::unique_lock<std::mutex> Presenter::ConsumeGuestOutput(
+   // Desired ready = current ready (changed only by the producer).
+   uint32_t desired_acquired_and_ready =
+       (old_acquired_and_ready & ~uint32_t(3)) | (old_acquired_and_ready >> 2);
++#if XE_WET_RUNTIME
++  if (old_acquired_and_ready != desired_acquired_and_ready) {
++    dwg3_painted_new_frame_ = true;
++  }
++#endif
+   // Either the same image as during the last consumption, or a new one, is
+   // satisfying. However, if it's new, using memory_order_acq_rel to acquire the
+   // new ready image (to make it acquired) and to release the old acquired image
+@@ -645,6 +696,26 @@ std::unique_lock<std::mutex> Presenter::ConsumeGuestOutput(
        guest_output_properties_[mailbox_index];
    mailbox_index_or_max_if_inactive_out =
        properties.IsActive() ? mailbox_index : UINT32_MAX;
@@ -25690,7 +26486,7 @@ index ab28ca4b4..0a7d2385a 100644
    if (properties_out) {
      *properties_out = properties;
    }
-@@ -836,8 +900,30 @@ Presenter::GuestOutputPaintFlow Presenter::GetGuestOutputPaintFlow(
+@@ -836,8 +907,30 @@ Presenter::GuestOutputPaintFlow Presenter::GetGuestOutputPaintFlow(
    uint32_t output_width_clamped = std::min(output_width, max_rt_width);
    uint32_t output_height_clamped = std::min(output_height, max_rt_height);
  
@@ -25723,7 +26519,7 @@ index ab28ca4b4..0a7d2385a 100644
      // FidelityFX Super Resolution and Contrast Adaptive Sharpening only work
      // good for up to 2x2 upscaling due to the way they fetch texels.
      // CAS is primarily a sharpening filter, not an upscaling one (its upscaling
-@@ -859,7 +945,7 @@ Presenter::GuestOutputPaintFlow Presenter::GetGuestOutputPaintFlow(
+@@ -859,7 +952,7 @@ Presenter::GuestOutputPaintFlow Presenter::GetGuestOutputPaintFlow(
        ffx_last_size.first = properties.frontbuffer_width;
        ffx_last_size.second = properties.frontbuffer_height;
      }
@@ -25733,7 +26529,7 @@ index ab28ca4b4..0a7d2385a 100644
           ffx_last_size.second < output_height_clamped)) {
        // AMD FidelityFX Super Resolution - upsample along at least one axis.
 diff --git a/src/xenia/ui/presenter.h b/src/xenia/ui/presenter.h
-index b1d38224e..0b25678ce 100644
+index b1d38224e..ba9a3bdc9 100644
 --- a/src/xenia/ui/presenter.h
 +++ b/src/xenia/ui/presenter.h
 @@ -13,6 +13,7 @@
@@ -25744,7 +26540,7 @@ index b1d38224e..0b25678ce 100644
  #include <climits>
  #include <cmath>
  #include <condition_variable>
-@@ -50,6 +51,15 @@ DECLARE_bool(present_render_pass_clear);
+@@ -50,6 +51,19 @@ DECLARE_bool(present_render_pass_clear);
  namespace xe {
  namespace ui {
  
@@ -25755,12 +26551,16 @@ index b1d38224e..0b25678ce 100644
 +// frame rate cap divides the display's refresh rate (40 FPS at 120 Hz: 3), so
 +// frames stay on screen for equal times instead of 2, 3 and 4 refreshes.
 +extern std::atomic<uint32_t> dwg3_present_interval;
++// The display's refresh period, and how many refreshes each game frame stayed
++// on screen, as DXGI reports it (the last bin is 63 and more).
++extern std::atomic<int64_t> dwg3_display_period_ns;
++extern std::atomic<uint32_t> dwg3_shown_refreshes[64];
 +#endif
 +
  class Presenter;
  class Window;
  class Win32Window;
-@@ -201,6 +211,10 @@ class Presenter {
+@@ -201,6 +215,10 @@ class Presenter {
        // AMD FidelityFX Super Resolution upsampling, Contrast Adaptive
        // Sharpening otherwise.
        kFsr,
@@ -25771,7 +26571,7 @@ index b1d38224e..0b25678ce 100644
      };
  
      // This value is used as a lerp factor.
-@@ -270,6 +284,13 @@ class Presenter {
+@@ -270,6 +288,13 @@ class Presenter {
      bool GetDither() const { return dither_; }
      void SetDither(bool new_dither) { dither_ = new_dither; }
  
@@ -25785,7 +26585,7 @@ index b1d38224e..0b25678ce 100644
     private:
      // Tools, rather than the emulator itself, must not allow overscan cutoff
      // and must use the kBilinear effect as the image must be as close to the
-@@ -280,6 +301,9 @@ class Presenter {
+@@ -280,6 +305,9 @@ class Presenter {
      uint32_t fsr_max_upsampling_passes_ = kFsrMaxUpscalingPassesMax;
      float fsr_sharpness_reduction_ = kFsrSharpnessReductionDefault;
      bool dither_ = false;
@@ -25795,7 +26595,7 @@ index b1d38224e..0b25678ce 100644
    };
  
    Presenter(const Presenter& presenter) = delete;
-@@ -323,6 +347,11 @@ class Presenter {
+@@ -323,6 +351,11 @@ class Presenter {
    // multiple at the same time, and it should acquire the latest guest output
    // image via ConsumeGuestOutput.
    virtual bool CaptureGuestOutput(RawImage& image_out) = 0;
@@ -25807,7 +26607,7 @@ index b1d38224e..0b25678ce 100644
    const GuestOutputPaintConfig& GetGuestOutputPaintConfigFromUIThread() const {
      return guest_output_paint_config_;
    }
-@@ -396,6 +425,9 @@ class Presenter {
+@@ -396,6 +429,9 @@ class Presenter {
      kFsrEasu,
      kFsrRcas,
      kFsrRcasDither,
@@ -25817,15 +26617,16 @@ index b1d38224e..0b25678ce 100644
  
      kCount,
    };
-@@ -694,6 +726,13 @@ class Presenter {
+@@ -694,6 +730,14 @@ class Presenter {
    // Call via PaintAndPresent.
    virtual PaintResult PaintAndPresentImpl(bool execute_ui_drawers) = 0;
  
 +#if XE_WET_RUNTIME
 +  // Frame pacing (dwg3_present_interval): whether the host's present queue can
 +  // take another frame now without the present call blocking.
-+  virtual bool Dwg3PresentQueueHasRoom() { return true; }
++  virtual bool FrPresentQueueHasRoom() { return true; }
 +  std::chrono::steady_clock::time_point dwg3_last_paint_{};
++  bool dwg3_painted_new_frame_ = false;  // set by ConsumeGuestOutput
 +#endif
 +
    // For calling from the painting implementations if requested.

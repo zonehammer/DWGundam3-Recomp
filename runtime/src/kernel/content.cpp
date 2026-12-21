@@ -12,6 +12,7 @@
 #include "module.h"
 #include "objects.h"
 #include "../achievements.h"
+#include "../textentry.h"
 
 #include <chrono>
 #include <vector>
@@ -37,6 +38,7 @@ namespace
     constexpr uint32_t ERROR_PATH_NOT_FOUND = 3;
     constexpr uint32_t ERROR_ALREADY_EXISTS = 183;
     constexpr uint32_t ERROR_INVALID_HANDLE = 6;
+    constexpr uint32_t ERROR_CANCELLED = 1223;
 
     // ---- XOVERLAPPED { be32 InternalLow (result), InternalHigh (length), InternalContext,
     //      hEvent, pCompletionRoutine, dwCompletionContext, dwExtendedError } ----
@@ -49,6 +51,32 @@ namespace
             SignalEventHandle(ev);
         if (Ld32(ov + 0x10))
             Log("XOVERLAPPED 0x%08X has a completion routine 0x%08X: not supported", ov, Ld32(ov + 0x10));
+    }
+
+    // Requests a host thread or the player answers later. XMsgCancelIORequest takes one
+    // off the list, and its late answer is then dropped: the title may have reused the
+    // memory by then.
+    std::mutex s_requestLock;
+    std::map<uint32_t, uint64_t> s_requests;   // XOVERLAPPED -> request number
+
+    uint64_t StartRequest(uint32_t ov)
+    {
+        static uint64_t next = 0;
+        std::lock_guard lock(s_requestLock);
+        St32(ov + 0, ERROR_IO_PENDING);
+        return s_requests[ov] = ++next;
+    }
+
+    // `answer` writes the result to the title's memory and returns the result code.
+    void FinishRequest(uint32_t ov, uint64_t number, const std::function<uint32_t()>& answer)
+    {
+        std::lock_guard lock(s_requestLock);
+        auto it = s_requests.find(ov);
+        if (it == s_requests.end() || it->second != number)
+            return;
+        s_requests.erase(it);
+        uint32_t r = answer();
+        CompleteOverlapped(ov, r, r, 0);
     }
 
     // Finishes a call that may be overlapped: completes the XOVERLAPPED and returns
@@ -76,11 +104,10 @@ namespace
                 BroadcastNotification(XN_SYS_UI, 0);
             return r;
         }
-        St32(ov + 0, ERROR_IO_PENDING);
-        std::thread([ov, answer, notify] {
+        uint64_t number = StartRequest(ov);
+        std::thread([ov, number, answer, notify] {
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
-            uint32_t r = answer();
-            CompleteOverlapped(ov, r, r, 0);
+            FinishRequest(ov, number, answer);
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             if (notify)
                 BroadcastNotification(XN_SYS_UI, 0);
@@ -200,6 +227,40 @@ GUEST_IMPORT(XamContentGetDeviceState)
         return Ret(ctx, ERROR_IO_PENDING);
     }
     Ret(ctx, Finish(ov, ERROR_SUCCESS));
+}
+
+// XamContentGetDeviceName(device_id, name*, capacity in characters)
+GUEST_IMPORT(XamContentGetDeviceName)
+{
+    static const std::u16string kName = u"Hard Drive";
+    if (Arg(ctx, 0) != kHddDeviceId)
+        return Ret(ctx, ERROR_DEVICE_NOT_CONNECTED);
+    if (Arg(ctx, 2) < kName.size() + 1)
+        return Ret(ctx, ERROR_INSUFFICIENT_BUFFER);
+    WriteWideCString(Arg(ctx, 1), kName);
+    Ret(ctx, ERROR_SUCCESS);
+}
+
+// XamContentGetCreator(user, XCONTENT_DATA*, is_creator*, u64 creator_xuid*, overlapped):
+// every save here was made by player 1; other content has no creator.
+GUEST_IMPORT(XamContentGetCreator)
+{
+    constexpr uint64_t kXuid = 0xB13EBABEBABEBABEull;   // as XamUserGetXUID (xam.cpp)
+    ContentData d = ReadContentData(Arg(ctx, 1));
+    uint32_t isCreatorPtr = Arg(ctx, 2), xuidPtr = Arg(ctx, 3);
+    std::error_code ec;
+    uint32_t result = ERROR_PATH_NOT_FOUND;
+    if (SafeFileName(d.fileName) && fs::is_directory(TypeDir(d.type) / d.fileName, ec))
+    {
+        bool save = d.type == 1;
+        if (isCreatorPtr)
+            St32(isCreatorPtr, save ? 1 : 0);
+        if (xuidPtr)
+            St64(xuidPtr, save ? kXuid : 0);
+        result = ERROR_SUCCESS;
+    }
+    Log("XamContentGetCreator(type %08X, \"%s\") -> %u", d.type, d.fileName.c_str(), result);
+    Ret(ctx, Finish(Arg(ctx, 4), result));
 }
 
 // XamContentGetLicenseMask(mask*, overlapped): the title's licences (bits)
@@ -483,6 +544,27 @@ GUEST_IMPORT(XMsgInProcessCall)
         return Ret(ctx, ERROR_SUCCESS);
     }
     StubCall("XMsgInProcessCall", ctx);
+}
+
+// XMsgCancelIORequest(overlapped, wait): a request still waiting for its answer ends
+// as cancelled; one that has finished (or never started) is left alone.
+GUEST_IMPORT(XMsgCancelIORequest)
+{
+    uint32_t ov = Arg(ctx, 0);
+    if (ov)
+    {
+        bool waiting;
+        {
+            std::lock_guard lock(s_requestLock);
+            waiting = s_requests.erase(ov) != 0;
+        }
+        if (waiting)
+        {
+            textentry::Cancel(ov);
+            CompleteOverlapped(ov, ERROR_CANCELLED, ERROR_CANCELLED, 0);
+        }
+    }
+    Ret(ctx, ERROR_SUCCESS);
 }
 
 // XMsgCompleteIORequest(overlapped, result, extended_error, length)
@@ -960,6 +1042,41 @@ static void NoGuide(PPCContext& ctx, const char* name)
     BroadcastNotification(XN_SYS_UI, 0);
     Ret(ctx, ERROR_SUCCESS);
 }
+GUEST_IMPORT(XamShowGameInviteUI) { NoGuide(ctx, "XamShowGameInviteUI"); }
+GUEST_IMPORT(XamShowMessageComposeUI) { NoGuide(ctx, "XamShowMessageComposeUI"); }
 GUEST_IMPORT(XamShowAchievementsUI) { NoGuide(ctx, "XamShowAchievementsUI"); }
 GUEST_IMPORT(XamShowFriendsUI) { NoGuide(ctx, "XamShowFriendsUI"); }
 GUEST_IMPORT(XamShowMarketplaceUI) { NoGuide(ctx, "XamShowMarketplaceUI"); }
+
+// XamShowKeyboardUI(user, flags, default_text, title, description, buffer, length,
+// overlapped): our own text entry screen (textentry.h), as the console's keyboard.
+// `length` counts characters with the terminator.
+GUEST_IMPORT(XamShowKeyboardUI)
+{
+    uint32_t buffer = Arg(ctx, 5), length = Arg(ctx, 6), ov = Arg(ctx, 7);
+    if (!buffer || !length || !ov)
+        return Ret(ctx, ERROR_INVALID_PARAMETER);
+    auto wide = [](uint32_t p, size_t n) { return p ? ReadWideCString(p, n) : std::u16string(); };
+    textentry::Request r;
+    r.id = ov;
+    r.text = wide(Arg(ctx, 2), 512);
+    r.title = wide(Arg(ctx, 3), 128);
+    r.description = wide(Arg(ctx, 4), 512);
+    r.maxLength = length - 1;
+    Log("XamShowKeyboardUI: \"%s\" / \"%s\", up to %u characters", Narrow(r.title).c_str(), Narrow(r.description).c_str(), length - 1);
+    uint64_t number = StartRequest(ov);
+    r.done = [ov, number, buffer, length](bool ok, const std::u16string& text) {
+        FinishRequest(ov, number, [&]() -> uint32_t {
+            if (!ok)
+                return ERROR_CANCELLED;
+            Zero(buffer, length * 2);
+            for (size_t i = 0; i < text.size() && i + 1 < length; i++)
+                St16(buffer + uint32_t(i) * 2, uint16_t(text[i]));
+            return ERROR_SUCCESS;
+        });
+        BroadcastNotification(XN_SYS_UI, 0);
+    };
+    BroadcastNotification(XN_SYS_UI, 1);
+    textentry::Open(std::move(r));
+    Ret(ctx, ERROR_IO_PENDING);
+}

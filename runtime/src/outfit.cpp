@@ -36,7 +36,8 @@ namespace dwg3::outfit
             { "Jet's armour", 0xd98a777967fd8881ull, 18, 524288, Pick::kCamo, false, true },
             { "Jet's face", 0xc6536bafc5af39fbull, 18, 131072, Pick::kSkin, false, false, true },
         };
-#elif GAME_WET
+        const char* const kShades[] = { "Original", "Darker", "Lighter" };
+#else
         const Target kTargets[] = {
             { "top", 0x7e3ef1552e320708ull, 18, 524288, Pick::kRed },        // with her skin and tattoos
             { "trousers", 0xe10a6dbb59e40b74ull, 20, 1048576, Pick::kAll },  // brown leather
@@ -44,13 +45,8 @@ namespace dwg3::outfit
             { "hair", 0xe8afa70779f8fdf7ull, 20, 131072, Pick::kAll, true },  // 256x512 copies
             { "hair", 0x2fdc366b00beac1aull, 20, 131072, Pick::kAll, true },
         };
-#else
-        // No recolouring for this game yet: a target nothing matches.
-        const Target kTargets[] = {
-            { "none", 0, 0, 0, Pick::kAll },
-        };
+        const char* const kShades[] = { "Original", "Darker", "Lighter" };   // armour targets only
 #endif
-        const char* const kShades[] = { "Original", "Darker", "Lighter" };
 
         struct Entry
         {

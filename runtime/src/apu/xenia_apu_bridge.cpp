@@ -15,7 +15,7 @@
 
 #include "xenia/apu/xma_context.h"
 #include "xenia/apu/xma_context_new.h"
-#include "xenia/apu/xma_context_old_dwg3.h"
+#include "xenia/apu/xma_context_old_fr.h"
 #include "xenia/base/threading.h"
 #include "xenia/memory.h"
 #if XE_PLATFORM_WIN32

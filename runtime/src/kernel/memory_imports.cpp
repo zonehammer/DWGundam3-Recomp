@@ -285,6 +285,16 @@ GUEST_IMPORT(ExAllocatePoolTypeWithTag)
     Ret(ctx, a);
 }
 
+// ExAllocatePool(size)
+GUEST_IMPORT(ExAllocatePool)
+{
+    uint32_t size = Arg(ctx, 0);
+    uint32_t a = g_mem.system.Alloc(size ? size : 1, size >= 0x1000 ? 0x1000 : 0x10);
+    if (!a)
+        Log("ExAllocatePool: out of memory (0x%X)", size);
+    Ret(ctx, a);
+}
+
 GUEST_IMPORT(ExFreePool)
 {
     SystemFree(Arg(ctx, 0));

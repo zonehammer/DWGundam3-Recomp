@@ -8,9 +8,11 @@
 #include <ppc_config.h>
 #include <ppc_context.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <string_view>
 
 #include "log.h"
 #include "memory.h"
@@ -47,6 +49,24 @@ namespace dwg3
     };
 }
 
+namespace dwg3
+{
+    // NtSuspendThread on another thread: it stops at its next import (threads.cpp).
+    extern std::atomic<int> g_suspendRequests;
+    void ParkIfSuspended();
+    inline void SuspendPoint()
+    {
+        if (g_suspendRequests.load(std::memory_order_relaxed) > 0) [[unlikely]]
+            ParkIfSuspended();
+    }
+    // Imports that take a lock: a thread stops before these, not with the lock just taken.
+    constexpr bool TakesLock(std::string_view n)
+    {
+        return n.find("EnterCriticalSection") != n.npos || n.find("SpinLock") != n.npos ||
+               n.find("EnterCriticalRegion") != n.npos || n.find("RaiseIrql") != n.npos;
+    }
+}
+
 // Each import is a thin wrapper (C++ linkage, matching PPC_EXTERN_FUNC in the generated
 // code) around its body, so DWG3_TRACE_XAM can log calls and results (dwg3::ImportTrace).
 #define GUEST_IMPORT(name)                                                     \
@@ -54,7 +74,11 @@ namespace dwg3
     PPC_FUNC(__imp__##name)                                                    \
     {                                                                          \
         dwg3::ImportTrace trace_(#name, ctx);                                    \
+        if constexpr (dwg3::TakesLock(#name))                                   \
+            dwg3::SuspendPoint();                                               \
         dwg3_import_##name(ctx, base);                                           \
+        if constexpr (!dwg3::TakesLock(#name))                                  \
+            dwg3::SuspendPoint();                                               \
     }                                                                          \
     static void dwg3_import_##name(PPCContext& __restrict ctx, [[maybe_unused]] uint8_t* base)
 

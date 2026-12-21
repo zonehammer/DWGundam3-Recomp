@@ -657,6 +657,42 @@ PPC_FUNC_IMPL(__imp__sub_82ECB018) {
 	PPC_FUNC_PROLOGUE();
 }
 
-PPC_FUNC_IMPL(__imp__sub_82DBAB18) {
+// Overridden by jwsh_mouselook.cpp and jwsh_fps.cpp.
+PPC_FUNC_IMPL(__imp__sub_8252CCD8) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_82893978) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_828E9CA8) {
+	PPC_FUNC_PROLOGUE();
+}
+
+// Overridden by lp2_cheats.cpp, lp2_fov.cpp and lp2_fps.cpp.
+PPC_FUNC_IMPL(__imp__sub_8246B8A8) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_82963070) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_82B0FFA0) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_82F18028) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_831EB198) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_831F4D38) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_832C7170) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_834D1FF8) {
+	PPC_FUNC_PROLOGUE();
+}
+PPC_FUNC_IMPL(__imp__sub_834D2330) {
 	PPC_FUNC_PROLOGUE();
 }

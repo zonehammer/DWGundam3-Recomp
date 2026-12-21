@@ -12,10 +12,10 @@ CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "launcher.manifest"
 
 // Version info (Properties > Details): one .rc serves both the launcher and setup.
 #if defined(DWG3_VI_SETUP)
-#define DWG3_VI_DESCRIPTION "Dynasty Warriors Gundam 3 Recompiled Setup"
+#define DWG3_VI_DESCRIPTION "Dynasty Warriors: Gundam 3 Recompiled Setup"
 #define DWG3_VI_FILENAME    "DWG3Setup.exe"
 #else
-#define DWG3_VI_DESCRIPTION "Dynasty Warriors Gundam 3 Recompiled Launcher"
+#define DWG3_VI_DESCRIPTION "Dynasty Warriors: Gundam 3 Recompiled Launcher"
 #define DWG3_VI_FILENAME    "DWG3Launcher.exe"
 #endif
 #include "versioninfo.rc"

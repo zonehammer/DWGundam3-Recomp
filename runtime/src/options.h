@@ -1,12 +1,18 @@
 // Player options, kept in dwg3.ini next to the logs (key = value lines).
 // Changed in game with the F1 settings overlay (gpu/xenia_bridge.cpp) or hotkeys.
 #pragma once
+#include "game.h"
 #include <string>
 
 namespace dwg3::options
 {
     void Load();
     void Save();
+    void ResetDefaults();
+    // Screen filter laid over the final picture (0 off .. 9), strength 0-100 (dwg3_colour.h).
+    int ScreenFilter();
+    int ScreenFilterStrength();
+    void SetScreenFilter(int filter, int strength);   // F1: options back to their defaults (not key bindings, window or graphics card choices)
     void ApplyHandheldPreset();   // F1 / launcher: settings for handheld APUs (Z1 Extreme class); resolution needs a restart
 
     // Frame rate: 30 (the game's own), 60, 120 or 144. F6 cycles through them.
@@ -44,21 +50,30 @@ namespace dwg3::options
     bool AchievementPopups();
     void SetAchievementPopups(bool v);
     bool Vibration();
-    // The game's own cheats (dwg3_cheats.cpp; launcher Cheats, F1 > Cheats).
+    // Cheats (lp2_cheats.cpp), all live and off by default.
     bool GodMode();
     void SetGodMode(bool v);
     bool InfiniteAmmo();
     void SetInfiniteAmmo(bool v);
-    bool ExtraDamage();
-    void SetExtraDamage(bool v);
-    bool SpecialSkin();
-    void SetSpecialSkin(bool v);
+    bool InfiniteEnergy();   // thermal energy
+    void SetInfiniteEnergy(bool v);
+    bool InfiniteGauge();    // the Battle Gauge
+    void SetInfiniteGauge(bool v);
+    // Stranglehold's cheats (ini_override.cpp; next start).
+    bool OneHitKills();
+    void SetOneHitKills(bool v);
+    bool InfiniteTequila();
+    void SetInfiniteTequila(bool v);
+    bool FastBombs();
+    void SetFastBombs(bool v);
     // Fracture: particle effects (sparks, the glaive's hits) updated at most
     // 30 times a second above 30 FPS (ds_effects.cpp), dwg3.ini effects_30fps.
     bool Effects30();
     void SetEffects30(bool v);
     // Fracture camera field of view in degrees: the game's Graphics.FOV setting (65 = its own).
     int CameraFov();
+    constexpr int kGameCameraFov = GAME_DWG3 ? 59 : GAME_LP2 ? 73 : GAME_JWSH ? 90 : GAME_FR ? 52 : 65;
+    constexpr int kMinCameraFov = GAME_LP2 ? 60 : 50, kMaxCameraFov = GAME_JWSH ? 160 : 110;
     void SetCameraFov(int v);
     void SetVibration(bool v);
     bool GpuWait();
@@ -151,6 +166,12 @@ namespace dwg3::options
     // Frame pacing to the display (V-Sync, a cap that divides the refresh rate):
     // the frame rate the game's limiter should aim for, or 0.
     float PacedFps();
+    // V-Sync is on and the frame rate doesn't fit the display's refresh rate, so some
+    // frames stay up a refresh longer than others.
+    bool UnevenPacing();
+    // The game's own clock (lp2_fps.cpp) since the last call: how fast it ran against
+    // the real one (1 = the right speed), or 0 when it hasn't run.
+    double GameSpeed();
     // Button prompts: 0 = automatic (PlayStation with a PlayStation pad), 1 = Xbox, 2 = PlayStation.
     int ButtonPrompts();
     void SetButtonPrompts(int v);

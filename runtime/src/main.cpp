@@ -34,6 +34,10 @@
 #include <map>
 
 namespace fs = std::filesystem;
+namespace dwg3::ini_override
+{
+    void Prepare(const std::filesystem::path& gameDir, const std::filesystem::path& hddDir);
+}
 using namespace dwg3;
 
 // save_backups: a copy of the saves (and achievements.ini) in
@@ -171,7 +175,7 @@ int main(int argc, char** argv)
             fs::rename(log, log.parent_path() / (log.stem().string() + "_prev" + log.extension().string()), ec);
     }
     LogInit(logPath.c_str());
-    Log("DWG3 Recomp %s", DWG3_VERSION);
+    Log("Dynasty Warriors: Gundam 3 Recomp %s", DWG3_VERSION);
 
     if (gameDir.empty())
         gameDir = FindDefaultGameDir(argv[0]);
@@ -209,6 +213,7 @@ int main(int argc, char** argv)
         BackUpSaves(hddDir);
     if (options::MusicMode() != 0)
         music::Start();
+    dwg3::ini_override::Prepare(gameDir, hddDir);
     InitFileSystem(gameDir, hddDir);
     achievements::Load(hddDir);
     if (options::ShaderCache())
