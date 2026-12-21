@@ -549,6 +549,19 @@ namespace dwg3
 
         uint16_t KeyboardButtons(uint8_t& lt, uint8_t& rt, int16_t& lx, int16_t& ly, int16_t& rx, int16_t& ry)
         {
+            // DWG3_PROJSCAN=<seconds>: start the projection finder (Ctrl+F7) that long
+            // after launch, for test runs with no keyboard (works without focus).
+            static double s_projScanAt = [] {
+                const char* e = std::getenv("DWG3_PROJSCAN");
+                return e ? std::atof(e) : -1.0;
+            }();
+            if (s_projScanAt >= 0 &&
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - s_start).count() >= s_projScanAt)
+            {
+                s_projScanAt = -1;
+                Log("Input: DWG3_PROJSCAN: starting the projection scan");
+                camscan::StartProjScan();
+            }
             if (!OurWindowFocused())
             {
                 std::lock_guard lock(s_mouseLock);
