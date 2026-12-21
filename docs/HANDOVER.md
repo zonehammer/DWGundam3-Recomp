@@ -14,14 +14,48 @@ Added Lost Planet 2's `foreach(_lang C CXX)` optimisation guard to `CMakeLists.t
 ## Status
 
 - [x] Phase 1: repo set up, CI.
-- [ ] Phase 2: extract the disc, unpack `default.xex`, note the title ID and imports.
-- [ ] Phase 3: helpers, jump tables, recompile (config/DWG3_config.toml is a placeholder).
+- [x] Phase 2: disc read, `default.xex` unpacked (see "The disc" below).
+- [x] Phase 3: helpers, jump tables, recompile: 0 warnings, 0 errors, 0 debug traps; all
+  97 generated files pass a clang syntax check.
 - [ ] Phase 4-7: runtime bring-up, graphics/audio/input, polish, release.
 
-## Still to replace once the disc is read
+## The disc
 
-- Title ID: `tools/prepare_game.py` (EXPECTED_TITLE_ID), the save folder in
-  `launcher/launcher.cpp` and `runtime/src/main.cpp` (still Fracture's `4C4107D4`).
-- `launcher/game.ico`: a placeholder until the user supplies their icon.
+- Dynasty Warriors - Gundam 3 (World) (En,Fr,De,Es,It), title ID **4E4D0834**, XEX version 3.
+  XDVDFS partition at 0xFD90000: 34 files, 5.84 GB. Top level: `default.xex`, `Res/Movie/*.wmv`
+  (26 FMVs), `Data/LINKDATA.ANS/BNS/CNS` (the game's packed data), `nxeart`, `AvatarAssetPack`,
+  `$SystemUpdate`. No `resources` folder: prepare_game.py now checks for `Res` and `Data`.
+- Image 0xAE0000 bytes at 0x82000000, entry 0x82419308. `.text` 0x82100000-0x825E3D0C,
+  `.pdata` 0x820DDA00. Has a `.XBMOVIE` section: the WMV player is linked into the game, so the
+  FMVs are decoded by recompiled game code on the CPU (the 16-bit SIMD below).
+- Imports: 228 functions, 13 variables. Not yet in the runtime (25): XamShowKeyboardUI,
+  XamContentSetThumbnail, XamContentGetCreator, XamUserGetDeviceContext, XMsgCancelIORequest,
+  NetDll_WSASetLastError, NetDll_getpeername, XNetLogonGetTitleID, NetDll_XNetXnAddrToMachineId,
+  NetDll_XNetInAddrToXnAddr, KeInitializeDpc, KeSetCurrentProcessType, NtDeviceIoControlFile,
+  IoRemoveShareAccess, IoSetShareAccess, IoCheckShareAccess, NtWriteFileGather, IoCompleteRequest,
+  IoDeleteDevice, IoCreateDevice, IoInvalidDeviceRequest, XexLoadImage, XexUnloadImage,
+  StfsCreateDevice, StfsControlDevice.
+
+## Recompile notes
+
+- Helpers: savegprlr 0x82474920 / restgprlr 0x82474970, savefpr 0x82475250 / restfpr
+  0x8247529C, savevmx_14 0x82476280 / restvmx_14 0x82476518, savevmx_64 0x82476314 /
+  restvmx_64 0x824765AC. setjmp 0x8258D280 (no direct callers), longjmp 0x8258CF60 (3 callers).
+- Switch tables: XenonAnalyse finds **none** (this compiler puts `lis/slwi/addi` in another
+  order and `nop`s inside the sequence), so all 112 come from `tools/find_jump_tables.py`.
+  find_inline_tables.py finds none. The other 451 `bctr`s were checked: virtual calls and
+  dispatch through function-pointer tables (e.g. a script interpreter around 0x82177xxx).
+- 97 functions widened by fix_switch_bounds.py (two passes). The fixer needs at least one
+  line inside `functions = [ ]`, so the list keeps a comment line.
+- XenonRecomp patch: added vslh, vsrh, vsrah, vrlh, vsrab, vspltish, vmaxsh, vminsh,
+  vaddsbs, vavguh, vcmpgtsh(.), vcmpequh(.), the record form of vcmpgtuh, vpkshss(128),
+  vpkswus(128), vpkuhus(128), ldux, cror, crorc (about 4,600 sites, mostly the WMV decoder
+  at 0x8253xxxx-0x825Cxxxx).
+- Fallthrough fix: 16 functions fall through into the next one (listed in the recompile log).
+
+## Still to replace
+
+- `launcher/game.ico`: the user's icon is `Gundam_Helmet.ico`, launcher background the
+  `57560207-...png` in their folder (both in H:\Dynasty Warriors 3-Recompiled).
 - Launcher / F1 theme (`launcher/theme.h`, the F1 menu in `runtime/src/gpu/xenia_bridge.cpp`):
   still Fracture's look, to be redone in the game's own style.

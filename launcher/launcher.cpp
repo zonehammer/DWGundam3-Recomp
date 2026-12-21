@@ -600,19 +600,19 @@ namespace
     }
 
     // ---- Saves: back up and import ----
-    // The saves are game\hdd\content\4C4107D4\00000001 (Dynasty Warriors: Gundam 3's save
+    // The saves are game\hdd\content\4E4D0834\00000001 (Dynasty Warriors: Gundam 3's save
     // packages, e.g. PROFILE.PRF, each a folder plus a .name file), the
     // achievements game\hdd\achievements.ini. Xenia keeps the same
-    // 4C4107D4\00000001 folder under content\<profile id>.
-    fs::path SaveFolder() { return s_hddDir / L"content" / L"4C4107D4" / L"00000001"; }
+    // 4E4D0834\00000001 folder under content\<profile id>.
+    fs::path SaveFolder() { return s_hddDir / L"content" / L"4E4D0834" / L"00000001"; }
 
     bool SameName(const fs::path& p, const wchar_t* name) { return _wcsicmp(p.filename().c_str(), name) == 0; }
 
-    // Dynasty Warriors: Gundam 3's save folder: 4C4107D4\00000001 with something in it.
+    // Dynasty Warriors: Gundam 3's save folder: 4E4D0834\00000001 with something in it.
     bool IsSaveDir(const fs::path& dir)
     {
         std::error_code ec;
-        return SameName(dir, L"00000001") && SameName(dir.parent_path(), L"4C4107D4") && fs::is_directory(dir, ec) &&
+        return SameName(dir, L"00000001") && SameName(dir.parent_path(), L"4E4D0834") && fs::is_directory(dir, ec) &&
                !fs::is_empty(dir, ec);
     }
 
@@ -786,7 +786,7 @@ namespace
         {
             fs::remove_all(temp, ec);
             MessageBoxW(s_window,
-                        L"No Dynasty Warriors: Gundam 3 saves found there (a 4C4107D4\\00000001 folder).",
+                        L"No Dynasty Warriors: Gundam 3 saves found there (a 4E4D0834\\00000001 folder).",
                         L"DWG3 Launcher", MB_ICONWARNING);
             return;
         }
