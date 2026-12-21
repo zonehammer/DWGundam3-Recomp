@@ -362,7 +362,19 @@ namespace dwg3
         if (obj->guestPtr)
             return obj->guestPtr;
 
-        uint32_t p = SystemAlloc(0x20);
+        // As the Xbox kernel lays out a native object: an OBJECT_HEADER of 0x10 bytes
+        // (handle count, pointer count, object type, flags) before the body. Titles
+        // read the type through it: Dynasty Warriors: Gundam 3's job queue
+        // (sub_82496B70) takes [object - 8]->DefaultObject (+0x14) before waiting,
+        // and crashed reading address 0x14 when it was missing.
+        static const char* const kTypeNames[] = { "ExEventObjectType", "ExSemaphoreObjectType", "ExMutantObjectType",
+                                                  "ExThreadObjectType" };
+        const size_t t = size_t(obj->type);
+        const uint32_t header = SystemAlloc(0x30), p = header + 0x10;
+        St32(header + 0x0, 1);   // handle count
+        St32(header + 0x4, 1);   // pointer count
+        St32(header + 0x8, KernelObjectType(t < 4 ? kTypeNames[t] : "ExEventObjectType"));
+        St32(header + 0xC, 0);
         switch (obj->type)
         {
         case ObjType::Event:

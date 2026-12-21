@@ -71,7 +71,15 @@ namespace dwg3
         t.stackBase = t.stackLimit + t.stackSize;
 
         t.pcr = SystemAlloc(0x2D8, 0x1000);
-        t.kthread = SystemAlloc(0xAB0, 0x10);
+        // With the OBJECT_HEADER in front, as the kernel lays it out (objects.cpp EnsureGuestObject).
+        {
+            const uint32_t header = SystemAlloc(0x10 + 0xAB0, 0x10);
+            St32(header + 0x0, 1);
+            St32(header + 0x4, 1);
+            St32(header + 0x8, KernelObjectType("ExThreadObjectType"));
+            St32(header + 0xC, 0);
+            t.kthread = header + 0x10;
+        }
 
         uint32_t tlsTotal = s_tlsDataSize + s_tlsSlotCount * 4;
         t.tlsStatic = SystemAlloc(tlsTotal ? tlsTotal : 4, 0x10);

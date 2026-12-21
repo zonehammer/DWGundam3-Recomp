@@ -4,7 +4,10 @@
 #include "module.h"
 #include "os.h"
 
+#include <mutex>
+#include <string>
 #include <thread>
+#include <unordered_map>
 
 namespace dwg3
 {
@@ -16,6 +19,20 @@ namespace dwg3
     static uint32_t Block(uint32_t size)
     {
         return SystemAlloc(size, 0x10);
+    }
+
+    // The object-type descriptors (ExEventObjectType and so on): the ones the title imports,
+    // and zeroed ones made when a native object needs a type the title did not import. Zeroed
+    // means DefaultObject (+0x14) = 0: the object itself is what a wait waits on.
+    static std::mutex s_objectTypesLock;
+    static std::unordered_map<std::string, uint32_t> s_objectTypes;
+    uint32_t KernelObjectType(const char* name)
+    {
+        std::lock_guard lock(s_objectTypesLock);
+        uint32_t& t = s_objectTypes[name];
+        if (!t)
+            t = Block(0x40);
+        return t;
     }
 
     static void UpdateTimeStampBundle()
@@ -77,7 +94,7 @@ namespace dwg3
             else if (n == "ExThreadObjectType" || n == "ExEventObjectType" || n == "ExSemaphoreObjectType" ||
                      n == "ExMutantObjectType" || n == "ExTimerObjectType" || n == "IoFileObjectType")
             {
-                value = Block(0x40);  // object-type descriptor; only compared by address
+                value = KernelObjectType(n.c_str());  // object-type descriptor (see KernelObjectType)
             }
             else
             {

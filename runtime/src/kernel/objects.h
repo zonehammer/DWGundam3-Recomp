@@ -182,5 +182,7 @@ namespace dwg3
     ObjectPtr ObjectFromGuest(uint32_t guestPtr);
     // Gives obj a guest-side header (for ObReferenceObjectByHandle) and returns it.
     uint32_t EnsureGuestObject(const ObjectPtr& obj);
+    // The guest address of the object-type descriptor by its kernel name ("ExEventObjectType").
+    uint32_t KernelObjectType(const char* name);
     void RegisterGuestObject(uint32_t guestPtr, const ObjectPtr& obj);
 }
