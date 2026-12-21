@@ -1065,13 +1065,11 @@ namespace dwg3::gamesettings { void ApplyGameSettings(); }
 
 #if GAME_DWG3
 namespace dwg3::fov { void RefreshFov(uint8_t* base); }
-namespace dwg3::fps { void CapFrame(); }
 #endif
 GUEST_IMPORT(VdSwap)
 {
 #if GAME_DWG3
     dwg3::fov::RefreshFov(g_mem.base);   // a changed field of view shows at once (dwg3_fov.cpp)
-    dwg3::fps::CapFrame();               // below 60 FPS: a wait before the swap (dwg3_fps.cpp)
 #endif
 #if GAME_DS
     cheats::ApplyCheats();

@@ -129,9 +129,9 @@ namespace dwg3::options
             renderer::SetVsyncRate(fps > 60 ? uint32_t(fps) : 60u);
 #elif GAME_DWG3
             // Dynasty Warriors: Gundam 3 presents once per guest vblank and moves its world
-            // a fixed 1/60 s per frame (at a 40 Hz vblank its mission timer ran 41.3 s in
-            // 62: slow motion). So the vblank stays at 60 Hz; a frame rate below 60 is a
-            // wait before each swap instead (dwg3_fps.cpp), and above 60 is not offered.
+            // a fixed 1/60 s per frame, so its frame rate is 60, always: at a 40 Hz vblank
+            // its mission timer ran 41.3 s in 62 (slow motion), and capping the swaps at 40
+            // with the vblank at 60 did the same (34.7 s in 52): the game doesn't catch up.
             renderer::SetVsyncRate(60u);
 #elif GAME_DS
             // Fracture presents on every vblank, as fast as it can draw (about
@@ -178,8 +178,7 @@ namespace dwg3::options
             // Games with one present per vblank (above) run it at the paced rate itself.
             constexpr double kVblanksPerFrame = GAME_DS ? 1.0 : 2.0;
 #if GAME_DWG3
-            // The vblank keeps the game's 60, at the display's exact 60th when that divides
-            // it; the cap before each swap paces the frames (dwg3_fps.cpp: PacedFps).
+            // The vblank keeps the game's 60, at the display's exact 60th with V-Sync.
             if (paced > 0 && std::abs(hz / std::round(hz / 60) - 60) < 0.3)
             {
                 double v = hz / std::round(hz / 60) * 1.0002;
@@ -203,7 +202,11 @@ namespace dwg3::options
     static void WriteTo(FILE* f)
     {
         std::fprintf(f, "# Dynasty Warriors: Gundam 3 Recomp options (F1 in game opens the settings overlay)\n");
+#if GAME_DWG3
+        std::fprintf(f, "# fps: 60, the game's own and the only one (its world moves 1/60 s a frame)\n");
+#else
         std::fprintf(f, "# fps: 30 (the game's own) up to 360, or 0 = match the monitor's refresh rate - F6 cycles in game\n");
+#endif
         std::fprintf(f, "fps = %d\n", s_fps.load());
         std::fprintf(f, "# resolution_scale: 1 = 720p (the game's own), 2 = 1440p, 3 = 2160p (4K); needs a restart\n");
         std::fprintf(f, "resolution_scale = %d\n", s_scale);
@@ -460,7 +463,7 @@ namespace dwg3::options
         s_scale = 1;
         s_aa = 1;
         s_filter = 2;
-        s_fps = 40;
+        s_fps = GAME_DWG3 ? 60 : 40;   // Dynasty Warriors: Gundam 3 runs at its own 60 only
         s_shaderCache = 1;
         s_asyncShaders = 1;
         s_shaderPreload = 1;
@@ -677,7 +680,8 @@ namespace dwg3::options
             return 30;
         int f = s_fps.load(std::memory_order_relaxed);
 #if GAME_DWG3
-        return std::min(f ? f : MonitorHz(), 60);   // the game's world moves 1/60 s a frame
+        (void)f;
+        return 60;   // the game's world moves 1/60 s a frame: its 60 is the only right speed
 #else
         return f ? f : MonitorHz();
 #endif
@@ -728,6 +732,8 @@ namespace dwg3::options
     }
     void CycleFps()
     {
+        if (GAME_DWG3)
+            return;   // 60 only
         int cur = s_fps, next = kRates[0];
         for (size_t i = 0; i < sizeof(kRates) / sizeof(kRates[0]); i++)
             if (kRates[i] == cur)

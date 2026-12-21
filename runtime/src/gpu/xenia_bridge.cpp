@@ -2058,6 +2058,21 @@ namespace
         {
             if (!BeginRows("performance"))
                 return;
+#if GAME_DWG3
+            {
+                // The game moves its world 1/60 s a frame: 60 is its only right speed.
+                static const char* only[] = { "60 (the game's own)" };
+                int index = 0;
+                RowCombo("Frame rate", &index, only, 1, "Fixed at the game's own 60: its world moves 1/60 s every frame.");
+                if (dwg3::options::UnevenPacing())
+                {
+                    char text[120];
+                    std::snprintf(text, sizeof(text), "60 FPS doesn't divide into this %d Hz screen: with V-Sync on it won't be perfectly smooth.",
+                                  dwg3::options::MonitorRefreshRate());
+                    Note(text);
+                }
+            }
+#else
             {
                 // Choices, then "Custom" with a slider for any other rate.
                 static const int kRates[] = { 30, 40, 60, 120, 144, 165, 240, 360 };
@@ -2105,7 +2120,8 @@ namespace
                     Note(text);
                 }
             }
-#if !GAME_JWSH
+#endif
+#if !GAME_JWSH && !GAME_DWG3
             bool videoMode = dwg3::options::VideoMode();
             if (RowCheck("Videos at 30 FPS", &videoMode, "Avoids flicker in the game's videos."))
                 dwg3::options::SetVideoMode(videoMode);
@@ -2586,7 +2602,8 @@ namespace
             {
                 Brackets();
                 ImGui::TextUnformatted("For handheld PCs (Ryzen Z1 Extreme and similar):");
-                ImGui::TextDisabled("720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
+                ImGui::TextDisabled(GAME_DWG3 ? "720p upscaled with AMD FSR, FXAA, V-Sync on, shaders built before play."
+                                              : "720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
                 ImGui::TextDisabled("The resolution and V-Sync change at the next start.");
                 ImGui::Spacing();
                 if (CutButton("Apply"))
