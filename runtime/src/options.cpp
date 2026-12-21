@@ -127,9 +127,13 @@ namespace dwg3::options
             // Above 60 the guest's vblank runs faster too (one present per vblank,
             // FrPresentIntervalHook).
             renderer::SetVsyncRate(fps > 60 ? uint32_t(fps) : 60u);
-#elif GAME_DS || GAME_DWG3
-            // Dynasty Warriors: Gundam 3 too: one present per guest vblank, game time from
-            // the clock (60 FPS played at the right speed: the mission timer kept time).
+#elif GAME_DWG3
+            // Dynasty Warriors: Gundam 3 presents once per guest vblank and moves its world
+            // a fixed 1/60 s per frame (at a 40 Hz vblank its mission timer ran 41.3 s in
+            // 62: slow motion). So the vblank stays at 60 Hz; a frame rate below 60 is a
+            // wait before each swap instead (dwg3_fps.cpp), and above 60 is not offered.
+            renderer::SetVsyncRate(60u);
+#elif GAME_DS
             // Fracture presents on every vblank, as fast as it can draw (about
             // 30 FPS on the console; 60 on a PC with 60 Hz vblanks), and times its
             // world from the clock. The vblank rate is the cap: 30 by default.
@@ -172,8 +176,22 @@ namespace dwg3::options
             // Fracture has no frame limiter of its own: it presents every second guest vblank,
             // so pacing runs the vblank at the paced rate instead.
             // Games with one present per vblank (above) run it at the paced rate itself.
-            constexpr double kVblanksPerFrame = (GAME_DS || GAME_DWG3) ? 1.0 : 2.0;
+            constexpr double kVblanksPerFrame = GAME_DS ? 1.0 : 2.0;
+#if GAME_DWG3
+            // The vblank keeps the game's 60, at the display's exact 60th when that divides
+            // it; the cap before each swap paces the frames (dwg3_fps.cpp: PacedFps).
+            if (paced > 0 && std::abs(hz / std::round(hz / 60) - 60) < 0.3)
+            {
+                double v = hz / std::round(hz / 60) * 1.0002;
+                renderer::SetVsyncRate(v);
+                Log("Frame pacing: %d FPS, guest vblank %.3f Hz (display %.3f Hz, %u refreshes a frame)", fps, v, hz, interval);
+            }
+            else if (paced > 0)
+                Log("Frame pacing: %d FPS, guest vblank 60 Hz (display %.3f Hz, %u refreshes a frame)", fps, hz, interval);
+            if (false)
+#else
             if (paced > 0)
+#endif
             {
                 renderer::SetVsyncRate(double(paced) * kVblanksPerFrame);
                 Log("Frame pacing: guest vblank %.3f Hz (display %.3f Hz, %u refreshes a frame)", double(paced) * kVblanksPerFrame, hz,
@@ -658,7 +676,11 @@ namespace dwg3::options
         if (s_inCutscene.load(std::memory_order_relaxed) && s_cutsceneFps.load(std::memory_order_relaxed))
             return 30;
         int f = s_fps.load(std::memory_order_relaxed);
+#if GAME_DWG3
+        return std::min(f ? f : MonitorHz(), 60);   // the game's world moves 1/60 s a frame
+#else
         return f ? f : MonitorHz();
+#endif
     }
     int MonitorRefreshRate() { return MonitorHz(); }
     int ConfiguredFps() { return s_fps; }
