@@ -102,9 +102,14 @@ namespace dwg3::options
         // Any rate from 30 to 360, or 0 (match the monitor).
         int Valid(int fps)
         {
+#if GAME_DWG3
+            (void)fps;
+            return 60;   // the game's own and only rate: an old 30 / 40 in dwg3.ini becomes 60
+#else
             if (fps == 0)
                 return 0;
             return Clamp(fps, 30, kMaxFps);
+#endif
         }
 
         int MonitorHz()

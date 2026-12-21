@@ -87,7 +87,7 @@ namespace dwg3
 
         struct AutoPress
         {
-            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, Keyboard, Fps, Fov, Cheats, Hurt, Spend, Gauge, Exit };
+            enum class Kind { Prompts, Mouse, Tap, QuickTap, Wait, Hold, Move, Look, Menu, TexDump, Keyboard, Fps, Fov, Cheats, Hurt, Spend, Gauge, Exit };
             struct Step { Kind kind; uint16_t bits; int trigger; int dx, dy; double seconds; int mouseX = 0, mouseY = 0; };
             std::vector<Step> steps;
             double delay = 50.0, total = 0;
@@ -157,6 +157,8 @@ namespace dwg3
                         step.kind = Kind::Exit, step.seconds = 0, ok = true;
                     else if (part[0] == "MENU")
                         step.kind = Kind::Menu, ok = true;
+                    else if (part[0] == "TEXDUMP")   // this frame's textures to texdump\ (as Ctrl+F9)
+                        step.kind = Kind::TexDump, ok = true;
                     else if (part[0] == "FPS" && part.size() == 2)
                         step.kind = Kind::Fps, step.trigger = std::atoi(part[1].c_str()), ok = true;
                     else if (part[0] == "FOV" && part.size() == 2)
@@ -240,6 +242,11 @@ namespace dwg3
                         Log("Autopress: step %zu of %zu", i + 1, steps.size());
                         if (st.kind == Kind::Menu)
                             renderer::ToggleOverlay();
+                        if (st.kind == Kind::TexDump)
+                        {
+                            Log("Autopress: saving this frame's textures to texdump");
+                            renderer::RequestTextureDump();
+                        }
                         if (st.kind == Kind::Fps)
                             options::SetFps(st.trigger);
                         if (st.kind == Kind::Fov)
