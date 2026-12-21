@@ -29,6 +29,17 @@
 #include <vector>
 
 namespace fs = std::filesystem;
+#if GAME_DWG3
+namespace dwg3::text
+{
+    bool IsLinkData(const std::string& lowerName);
+    void PatchRead(std::FILE* fp, uint64_t fileOffset, uint32_t buffer, uint32_t length);
+}
+namespace dwg3
+{
+    uint8_t* GuestHostPtr(uint32_t guest) { return HostPtr(guest); }   // (dwg3_text.cpp)
+}
+#endif
 #if GAME_DS
 namespace dwg3::keyprompts
 {
@@ -279,6 +290,7 @@ namespace
         bool movie = false;     // a movie file (.bik, .vp6) is open
         std::string music;      // one of the game's music streams (mu_*.xma): its name
         bool textureCache = false;   // Fracture's B.Texture.cache (keyboard prompts)
+        bool linkText = false;       // DWG3's LINKDATA.BNS: "Xbox" -> "Device" in its text (dwg3_text.cpp)
 
         std::string guestPath;
         fs::path hostPath;
@@ -522,6 +534,14 @@ namespace
                 f->video = true;
                 VideoFileOpened(r.host.filename().string());
             }
+#if GAME_DWG3
+            {
+                std::string file = r.host.filename().string();
+                for (auto& c : file)
+                    c = char(std::tolower((unsigned char)c));
+                f->linkText = dwg3::text::IsLinkData(file);
+            }
+#endif
 #if GAME_DS
             // The texture cache: keyboard prompts (ds_keyprompts.cpp) patch its button icons as they're read.
             if (ext == ".cache")
@@ -747,6 +767,10 @@ GUEST_IMPORT(NtReadFile)
         if (f->textureCache && got)
             keyprompts::PatchRead(f->hostPath.string(), f->position, buffer, uint32_t(got));
 #endif
+#if GAME_DWG3
+        if (f->linkText && got)
+            dwg3::text::PatchRead(f->fp, f->position, buffer, uint32_t(got));
+#endif
         f->position += got;
         if (f->movie && got)
             s_movieReadMs = NowMs();
@@ -777,6 +801,10 @@ GUEST_IMPORT(NtReadFileScatter)
             size_t want = std::min<size_t>(0x1000, length - total);
             PrepareHostWrite(page, want);
             size_t got = ReadToGuest(f->fp, page, want);
+#if GAME_DWG3
+            if (f->linkText && got)
+                dwg3::text::PatchRead(f->fp, f->position + total, page, uint32_t(got));
+#endif
             music::GameRead(page, uint32_t(got), !f->music.empty());
             total += got;
             if (got < want)
