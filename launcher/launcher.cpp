@@ -1466,7 +1466,7 @@ namespace
         Check(kWidescreen, L"Ultrawide", 116, 264, ini.Get("widescreen", 0) != 0, 92);
         Make(L"BUTTON", L"Key / mouse...", BS_PUSHBUTTON | WS_TABSTOP, 216, 260, 110, 26, kKeyboard);
         Label(L"Field of view", 22, 294);
-        Slider(kFov, kFovValue, 136, 292, 150, 50, 110, clampIni("field_of_view", 52, 50, 110), L"\u00B0");
+        Slider(kFov, kFovValue, 136, 292, 150, 50, 110, clampIni("field_of_view", 59, 50, 110), L"\u00B0");
         Label(L"Button prompts", 22, 324);
         Combo(kPrompts, 136, 322, 190, { L"Automatic (your device)", L"Xbox", L"PlayStation", L"Keyboard / mouse" },
               clampIni("button_prompts", 0, 0, 3));
