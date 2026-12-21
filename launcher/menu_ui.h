@@ -340,18 +340,18 @@ namespace dwg3::ui
     }
 
     // ---- The page behind it all ----
-    constexpr float kHeadH = 236, kLineY = 172, kHintY = 890, kFootY = 952;
+    constexpr float kHeadH = 380, kLineY = 172, kHintY = 890, kFootY = 952;
     constexpr float kRingX = 384, kRingY = 563, kRingR = 258, kPitch = 60;
     constexpr float kArtX = 700, kArtW = 1220;
-    constexpr float kPanelX = 738, kPanelY = 259, kRowW = 1110, kRowH = 61;
+    constexpr float kPanelX = 738, kPanelY = 404, kRowW = 1110, kRowH = 54;
     // Where a row's value starts and how wide it is; how long a slider is.
     constexpr float kValueX = 480, kValueW = 622, kSliderW = 480;
 
     inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with the open section
     // The sections: the game's list down the left, the chosen one on a red blade.
-    constexpr float kListW = 640, kListY = 300, kListPitch = 88;
+    constexpr float kListW = 640, kListY = 410, kListPitch = 84;
     // The help line: a dark pill at the top right, over the foot of the picture (as the F1 menu).
-    constexpr float kHelpX = 900, kHelpY = 178, kHelpW = 980, kHelpH = 56;
+    constexpr float kHelpX = 900, kHelpY = 318, kHelpW = 980, kHelpH = 56;
     inline float ItemY(int i, int count) { (void)count; return kListY + (float(i) + 0.5f) * kListPitch; }
 
     // art: the picture behind the heading (kArtW x kHeadH units), or null.
@@ -374,7 +374,7 @@ namespace dwg3::ui
         for (int row = 0; row < 10; row++)
             for (int col = 0; col < 14; col++)
             {
-                const float x = (820 + col * 120) * k, y = (260 + row * 138.6f + (col & 1) * 69.3f) * k;
+                const float x = (820 + col * 120) * k, y = (400 + row * 138.6f + (col & 1) * 69.3f) * k;
                 c.Hexagon(x, y, r * 0.9f, RGB(255, 255, 255), 0.16f, 1.5f * u);
                 c.Hexagon(x + u, y + u, r * 0.9f, RGB(80, 86, 94), 0.10f, u);
             }
@@ -388,8 +388,8 @@ namespace dwg3::ui
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
-                    const float t = std::clamp(float(x) / (w * 0.30f), 0.0f, 1.0f), v = float(y) / h;
-                    const float a = t * t * (3 - 2 * t) * (1 - std::clamp((v - 0.72f) / 0.28f, 0.0f, 1.0f));
+                    const float t = std::clamp(float(x) / (w * 0.12f), 0.0f, 1.0f), v = float(y) / h;
+                    const float a = t * t * (3 - 2 * t) * (1 - std::clamp((v - 0.86f) / 0.14f, 0.0f, 1.0f));
                     const uint8_t* p = from + size_t(y) * d.dsBm.bmWidthBytes + size_t(x) * 4;
                     c.Blend(x0 + x, y, RGB(p[2], p[1], p[0]), a);
                 }

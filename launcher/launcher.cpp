@@ -451,8 +451,10 @@ namespace
             }
             else
             {
+                // From the top: a picture's subject (the game's mobile suit) has its head and
+                // body there, its feet lower down.
                 crop.Height = INT(uint64_t(w) * height / width);
-                crop.Y = (INT(h) - crop.Height) / 2;
+                crop.Y = 0;
             }
             std::vector<uint8_t> pixels(size_t(width) * height * 4);
             if (SUCCEEDED(wic->CreateBitmapClipper(&clipper)) && SUCCEEDED(clipper->Initialize(converter, &crop)) &&
