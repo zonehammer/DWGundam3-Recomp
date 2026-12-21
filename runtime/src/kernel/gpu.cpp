@@ -1063,8 +1063,14 @@ namespace dwg3::cheats { void ApplyCheats(); }
 namespace dwg3::gamesettings { void ApplyGameSettings(); }
 #endif
 
+#if GAME_DWG3
+namespace dwg3::fov { void RefreshFov(uint8_t* base); }
+#endif
 GUEST_IMPORT(VdSwap)
 {
+#if GAME_DWG3
+    dwg3::fov::RefreshFov(g_mem.base);   // a changed field of view shows at once (dwg3_fov.cpp)
+#endif
 #if GAME_DS
     cheats::ApplyCheats();
     gamesettings::ApplyGameSettings();

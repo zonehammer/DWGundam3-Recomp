@@ -18,6 +18,7 @@
 #include "ppc_context.h"
 
 #include <atomic>
+#include <mutex>
 #include <cmath>
 #include <cstring>
 
@@ -39,6 +40,26 @@ namespace
     }
 }
 
+// The game builds a camera's projection only when the camera asks for it (camera+0x161
+// set: at a mission's start and camera cuts; both callers, 0x8223C250 and 0x82128768,
+// test it and clear it). So that a change of the field of view (or the window's shape)
+// shows at once, the cameras built here are remembered and RefreshFov (VdSwap, every
+// frame) sets their flag when the setting changed. A camera is only touched while its
+// projection still holds the value written here (else the memory has moved on).
+namespace
+{
+    struct Seen
+    {
+        uint32_t cam = 0;
+        uint32_t yScale = 0;   // the projection's y scale (camera+212) after the build
+    };
+    std::mutex s_seenLock;
+    Seen s_seen[16];
+    int s_seenNext = 0;
+    std::atomic<int> s_builtFov{ -1 };
+    std::atomic<float> s_builtWide{ 0 };
+}
+
 extern "C" void __imp__sub_821289B8(PPCContext& ctx, uint8_t* base);
 PPC_FUNC(sub_821289B8)
 {
@@ -50,22 +71,18 @@ PPC_FUNC(sub_821289B8)
     if (!s_found.exchange(true))
         dwg3::Log("FOV: camera projection builder found (camera 0x%08X, vertical %.1f degrees, aspect %.4f, lr 0x%08X)", cam,
                   LoadF(base, cam + 328) * 57.29578f, LoadF(base, cam + 332), uint32_t(ctx.lr));
-    if (fov == dwg3::options::kGameCameraFov && wide < 1.001f)
-    {
-        __imp__sub_821289B8(ctx, base);
-        return;
-    }
     float f0 = LoadF(base, cam + 328), a0 = LoadF(base, cam + 332);
-    constexpr double kDegToHalfRad = 3.14159265358979 / 360.0;
-    double k = std::tan(fov * kDegToHalfRad) / std::tan(dwg3::options::kGameCameraFov * kDegToHalfRad);
-    float f1 = float(2.0 * std::atan(std::tan(f0 * 0.5) * k));
     // Only the 16:9 game cameras: square ones (aspect 1) are shadow / reflection views.
     bool ok = f0 > 0.05f && f0 < 3.0f && a0 > 1.2f && a0 < 2.6f;
     static std::atomic<bool> s_skipLogged{ false };
     if (!ok && !s_skipLogged.exchange(true))
         dwg3::Log("FOV: left alone - camera 0x%08X vertical %.1f degrees, aspect %.4f (not a 16:9 game camera), lr 0x%08X", cam,
                   f0 * 57.29578f, a0, uint32_t(ctx.lr));
-    if (ok)
+    bool change = ok && (fov != dwg3::options::kGameCameraFov || wide >= 1.001f);
+    constexpr double kDegToHalfRad = 3.14159265358979 / 360.0;
+    double k = std::tan(fov * kDegToHalfRad) / std::tan(dwg3::options::kGameCameraFov * kDegToHalfRad);
+    float f1 = float(2.0 * std::atan(std::tan(f0 * 0.5) * k));
+    if (change)
     {
         StoreF(base, cam + 328, f1);
         if (wide >= 1.001f)
@@ -76,14 +93,60 @@ PPC_FUNC(sub_821289B8)
     static std::atomic<uint32_t> s_last{ 0 };
     uint32_t bits;
     std::memcpy(&bits, &f0, 4);
-    if (ok && s_last.exchange(bits) != bits && s_logged.fetch_add(1) < 20)
+    if (change && s_last.exchange(bits) != bits && s_logged.fetch_add(1) < 20)
         dwg3::Log("FOV: applied - camera 0x%08X vertical %.2f -> %.2f degrees (option %d, %.2fx wider), lr 0x%08X", cam,
                   f0 * 57.29578f, f1 * 57.29578f, fov, wide, uint32_t(ctx.lr));
     __imp__sub_821289B8(ctx, base);
-    if (ok)
+    if (change)
     {
         StoreF(base, cam + 328, f0);
         StoreF(base, cam + 332, a0);
+    }
+    if (ok)
+    {
+        std::lock_guard lock(s_seenLock);
+        Seen* slot = nullptr;
+        for (Seen& sn : s_seen)
+            if (sn.cam == cam)
+                slot = &sn;
+        if (!slot)
+        {
+            slot = &s_seen[s_seenNext];
+            s_seenNext = (s_seenNext + 1) % 16;
+        }
+        slot->cam = cam;
+        slot->yScale = PPC_LOAD_U32(cam + 212);
+        s_builtFov = fov;
+        s_builtWide = wide;
+    }
+}
+
+namespace dwg3::fov
+{
+    void RefreshFov(uint8_t* base)
+    {
+        int fov = dwg3::options::CameraFov(), built = s_builtFov.load();
+        float wide = dwg3::renderer::DisplayAspect() / (16.0f / 9.0f);
+        if (built < 0 || (fov == built && std::abs(wide - s_builtWide.load()) < 0.001f))
+            return;
+        std::lock_guard lock(s_seenLock);
+        int marked = 0;
+        for (Seen& sn : s_seen)
+        {
+            if (!sn.cam)
+                continue;
+            float a = LoadF(base, sn.cam + 332), f = LoadF(base, sn.cam + 328);
+            if (PPC_LOAD_U32(sn.cam + 212) == sn.yScale && f > 0.05f && f < 3.0f && a > 1.2f && a < 2.6f)
+            {
+                PPC_STORE_U8(sn.cam + 0x161, 1);
+                marked++;
+            }
+            else
+                sn.cam = 0;   // gone or reused: forget it
+        }
+        s_builtFov = fov;   // once per change (the next build records it again)
+        s_builtWide = wide;
+        dwg3::Log("FOV: field of view %d (%.2fx wider): %d camera(s) asked to rebuild", fov, wide, marked);
     }
 }
 #endif
