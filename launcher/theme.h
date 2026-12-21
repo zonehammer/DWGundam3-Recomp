@@ -24,18 +24,18 @@
 
 namespace dwg3::theme
 {
-    constexpr COLORREF kBg = RGB(30, 33, 34);           // charcoal
-    constexpr COLORREF kPanel = RGB(42, 46, 48);       // a section's panel
-    constexpr COLORREF kEdge = RGB(84, 92, 95);        // borders, slider track
-    constexpr COLORREF kHover = RGB(44, 72, 74);
-    constexpr COLORREF kText = RGB(236, 240, 241);
-    constexpr COLORREF kDim = RGB(160, 168, 171);
+    constexpr COLORREF kBg = RGB(30, 33, 38);           // the game's dark data panel
+    constexpr COLORREF kPanel = RGB(46, 50, 56);       // a section's panel
+    constexpr COLORREF kEdge = RGB(120, 126, 134);     // borders, slider track (silver)
+    constexpr COLORREF kHover = RGB(96, 30, 48);
+    constexpr COLORREF kText = RGB(244, 246, 248);
+    constexpr COLORREF kDim = RGB(170, 176, 184);
     constexpr COLORREF kDisabled = RGB(104, 110, 112);
-    constexpr COLORREF kLava = RGB(38, 210, 214);      // the game's menu teal (the accent)
-    constexpr COLORREF kLavaHot = RGB(150, 246, 244);  // lit teal, highlights
-    constexpr COLORREF kLavaDeep = RGB(12, 72, 76);     // dark teal
-    constexpr COLORREF kOnLava = RGB(8, 26, 28);       // text and ticks on the accent colour
-    constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the thermal-orange Play button
+    constexpr COLORREF kLava = RGB(228, 38, 76);       // the game's menu red (the accent)
+    constexpr COLORREF kLavaHot = RGB(255, 112, 140);  // lit red, highlights
+    constexpr COLORREF kLavaDeep = RGB(110, 10, 34);    // dark red
+    constexpr COLORREF kOnLava = RGB(255, 255, 255);   // text and ticks on the accent colour
+    constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the red Play button
 
     inline HBRUSH Brush(COLORREF c)
     {
@@ -290,7 +290,7 @@ namespace dwg3::theme
         FillRect(dc, &r, Brush(BackOf(button)));
         // Flat, with a cut corner, as in the F1 menu.
         {
-            const COLORREF back = BackOf(button), line = disabled ? kEdge : primary ? RGB(240, 132, 40) : kLava;
+            const COLORREF back = BackOf(button), line = disabled ? kEdge : primary ? RGB(196, 18, 58) : kLava;
             const double fill = disabled ? 0.10 : down ? 0.75 : primary ? (hot || focus ? 0.9 : 0.6) : hot || focus ? 0.5 : 0.14;
             const int cut = std::max(4, int(r.bottom - r.top) / 4), x = r.right - 1, y = r.bottom - 1;
             const POINT p[5] = { { r.left, r.top }, { x - cut, r.top }, { x, r.top + cut }, { x, y }, { r.left, y } };
@@ -401,7 +401,7 @@ namespace dwg3::theme
             int cx = (t.left + t.right) / 2, cy = (t.top + t.bottom) / 2;
             RECT k{ cx - size / 2, cy - size / 2, cx - size / 2 + size, cy - size / 2 + size };
             HBRUSH fill = Brush(disabled ? kEdge : hot ? kLavaHot : kLava);
-            HPEN pen = CreatePen(PS_SOLID, 1, disabled ? kEdge : RGB(206, 248, 250));
+            HPEN pen = CreatePen(PS_SOLID, 1, disabled ? kEdge : RGB(255, 200, 212));
             HGDIOBJ oldBrush = SelectObject(dc, fill), oldPen = SelectObject(dc, pen);
             Ellipse(dc, k.left, k.top, k.right, k.bottom);
             SelectObject(dc, oldBrush);

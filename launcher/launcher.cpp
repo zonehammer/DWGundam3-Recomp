@@ -384,8 +384,8 @@ namespace
         {
             HWND tab = Item(kTabFirst + i);
             Data(tab)->on = i == s_section;
-            const float dy = ItemY(i, count) - kRingY, half = std::sqrt(kRingR * kRingR - dy * dy) - 20;
-            SetWindowPos(tab, nullptr, K(kRingX - half), K(kRingY + dy - kPitch * 0.45f), K(half * 2), K(kPitch * 0.9f), SWP_NOZORDER | SWP_NOACTIVATE);
+            // The game's list down the left (menu_ui.h kListY / kListPitch).
+            SetWindowPos(tab, nullptr, 0, K(ItemY(i, count) - kListPitch * 0.45f), K(kListW), K(kListPitch * 0.9f), SWP_NOZORDER | SWP_NOACTIVATE);
             for (HWND row : s_sections[size_t(i)].rows)
                 ShowWindow(row, i == s_section ? SW_SHOWNA : SW_HIDE);
         }
@@ -1490,7 +1490,7 @@ namespace
         Button(kReportBug, L"Report a bug", L"Open", L"Gathers the logs and opens the bug report page.");
         Button(kAchievements, L"Achievements", L"Show", L"What you have unlocked so far.");
 
-        dwg3::ui::Make(s_window, Kind::Help, kHelp, L"", 40, dwg3::ui::kHintY + 6, 1840, dwg3::ui::kFootY - dwg3::ui::kHintY - 12);
+        dwg3::ui::Make(s_window, Kind::Help, kHelp, L"", dwg3::ui::kHelpX, dwg3::ui::kHelpY, dwg3::ui::kHelpW, dwg3::ui::kHelpH);
         dwg3::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 48, 984, 300, 60,
                       L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
         dwg3::ui::Make(s_window, Kind::Note, kUpdateText, L"", 384, 976, 1130, 36);
