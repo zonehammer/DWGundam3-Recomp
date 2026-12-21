@@ -250,6 +250,10 @@ namespace dwg3::options
         std::fprintf(f, "infinite_energy = %d\n", s_infiniteEnergy.load());
         std::fprintf(f, "infinite_gauge = %d\n", s_infiniteGauge.load());
 #endif
+#if GAME_DWG3
+        std::fprintf(f, "# cheats (work at once, mid-mission too): god_mode = your armor never drops, infinite_sp = the SP gauge stays full\n");
+        std::fprintf(f, "infinite_sp = %d\n", s_infiniteGauge.load());
+#endif
         std::fprintf(f, "god_mode = %d\n", s_godMode.load());
         std::fprintf(f, "infinite_ammo = %d\n", s_infiniteAmmo.load());
 #if GAME_FR || GAME_JWSH || GAME_LP2 || GAME_DWG3   // the launcher's key
@@ -595,6 +599,7 @@ namespace dwg3::options
                 else if (!std::strcmp(key, "infinite_ammo")) s_infiniteAmmo = value != 0;
                 else if (!std::strcmp(key, "infinite_energy")) s_infiniteEnergy = value != 0;
                 else if (!std::strcmp(key, "infinite_gauge")) s_infiniteGauge = value != 0;
+                else if (!std::strcmp(key, "infinite_sp")) s_infiniteGauge = value != 0;   // DWG3: the SP gauge
                 else if (!std::strcmp(key, "one_hit_kills")) s_oneHitKills = value != 0;
                 else if (!std::strcmp(key, "infinite_tequila")) s_infiniteTequila = value != 0;
                 else if (!std::strcmp(key, "fast_bombs")) s_fastBombs = value != 0;

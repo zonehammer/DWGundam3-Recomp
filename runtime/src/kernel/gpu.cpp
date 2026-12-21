@@ -826,6 +826,9 @@ namespace dwg3::fnc { void FrameTick(); }
 #if GAME_FR || GAME_LP2 || GAME_DWG3
 namespace dwg3::prompts { void OnFrame(); }
 #endif
+#if GAME_DWG3
+namespace dwg3::cheats { void OnFrame(); }
+#endif
 
 // Frame pacing over the last stretch: how far apart the frames were, in whole
 // milliseconds, for the game's frames (VdSwap), the swaps handed to the host
@@ -885,6 +888,9 @@ static void NotePerformance()
 #endif
 #if GAME_FR || GAME_LP2 || GAME_DWG3
     dwg3::prompts::OnFrame();   // button icons follow the input device
+#endif
+#if GAME_DWG3
+    dwg3::cheats::OnFrame();    // god mode / infinite SP (dwg3_cheats.cpp)
 #endif
 #if GAME_FNC
     dwg3::fnc::FrameTick();

@@ -2322,6 +2322,22 @@ namespace
         }
 #endif
 
+#if GAME_DWG3
+        // Cheats (dwg3_cheats.cpp): they work at once, in the middle of a mission too.
+        void TabCheats()
+        {
+            if (!BeginRows("cheats"))
+                return;
+            bool god = dwg3::options::GodMode();
+            if (RowCheck("God mode", &god, "Your armor never drops."))
+                dwg3::options::SetGodMode(god);
+            bool sp = dwg3::options::InfiniteGauge();
+            if (RowCheck("Infinite SP", &sp, "The SP gauge stays full: SP attacks whenever you like."))
+                dwg3::options::SetInfiniteGauge(sp);
+            EndRows();
+        }
+#endif
+
 #if GAME_JWSH
         // Cheats: the game's own damage and Tequila settings (ini_override.cpp), read when it starts.
         void TabCheats()
@@ -2412,6 +2428,9 @@ namespace
                 { "Controls", "Controller, mouse and keyboard.", [&] { TabControls(); } },
 #if GAME_LP2
                 { "Cheats", "God mode, ammo, thermal energy and the Battle Gauge.", [&] { TabCheats(); } },
+#endif
+#if GAME_DWG3
+                { "Cheats", "God mode and infinite SP.", [&] { TabCheats(); } },
 #endif
                 { "Achievements", "What you have unlocked so far.", [&] { DrawAchievements(scale); } },
             };
