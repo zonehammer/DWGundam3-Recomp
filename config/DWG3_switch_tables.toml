@@ -1,0 +1,3 @@
+# Switch (jump) tables for Dynasty Warriors: Gundam 3's default.xex.
+# Filled in from XenonAnalyse and tools/find_jump_tables.py once the game's xex
+# has been unpacked (phase 3). Nothing from the game is in this file yet.

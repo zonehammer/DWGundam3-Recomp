@@ -1,0 +1,7 @@
+// DWG3Recomp.exe's icon; Xenia's window class loads MAINICON.
+MAINICON ICON "../launcher/game.ico"
+
+// Version info (Properties > Details).
+#define DWG3_VI_DESCRIPTION "Dynasty Warriors Gundam 3 Recompiled"
+#define DWG3_VI_FILENAME    "DWG3Recomp.exe"
+#include "../launcher/versioninfo.rc"

@@ -1,0 +1,35 @@
+# XenonRecomp config for Dynasty Warriors: Gundam 3 (Xbox 360). Title ID: TBD
+# (read from the disc by tools/prepare_game.py).
+# Paths are relative to this file. Build the `recompile` target to run it.
+[main]
+file_path = "../game/extracted/default.xex"
+out_directory_path = "../generated/ppc"
+switch_table_file_path = "DWG3_switch_tables.toml"
+
+skip_lr = false
+skip_msr = false
+ctr_as_local = false
+xer_as_local = false
+reserved_as_local = false
+cr_as_local = false
+non_argument_as_local = false
+non_volatile_as_local = false
+
+# Register save/restore helpers and setjmp/longjmp: TO DO (phase 3).
+# Found with tools/find_helpers.py on this game's unpacked xex; each is checked
+# for callers before it goes in here.
+# restgprlr_14_address = 0x0
+# savegprlr_14_address = 0x0
+# restfpr_14_address   = 0x0
+# savefpr_14_address   = 0x0
+# restvmx_14_address   = 0x0
+# savevmx_14_address   = 0x0
+# restvmx_64_address   = 0x0
+# savevmx_64_address   = 0x0
+# setjmp_address  = 0x0
+# longjmp_address = 0x0
+
+# Functions whose branches or switch tables leave the analyser's bounds
+# (tools/fix_switch_bounds.py): filled in during phase 3.
+functions = [
+]
