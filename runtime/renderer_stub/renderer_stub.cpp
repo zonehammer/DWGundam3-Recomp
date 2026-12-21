@@ -15,6 +15,7 @@ namespace dwg3::renderer
     void AchievementUnlocked() {}
     void RequestBurstCapture() {}
     void SetShaderCacheRoot(const std::string&) {}
+    void SetSplashPicture(const std::string&) {}
     void SetCursorHidden(bool) {}
     void SetVsyncRate(double) {}
     void SetResolveReadback(bool) {}

@@ -218,6 +218,13 @@ int main(int argc, char** argv)
     achievements::Load(hddDir);
     if (options::ShaderCache())
         renderer::SetShaderCacheRoot((hddDir / "shaders").string());
+    // The splash picture next to the exe (splash.jpg or .png), faded in and out as the game starts.
+    for (const char* name : { "splash.jpg", "splash.png" })
+        if (std::error_code ec; std::filesystem::exists(std::filesystem::path(os::ExeDir()) / name, ec))
+        {
+            renderer::SetSplashPicture((std::filesystem::path(os::ExeDir()) / name).string());
+            break;
+        }
 
     if (!StartMainThread(g_module.entryPoint, g_module.stackSize))
         return 1;

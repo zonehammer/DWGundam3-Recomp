@@ -17,6 +17,8 @@ namespace dwg3::renderer
     bool Start(uint8_t* membase, uint32_t titleId);
     // Folder for the shader / pipeline cache (before Start); empty = no cache.
     void SetShaderCacheRoot(const std::string& path);
+    // The splash picture shown as the game starts (before Start); empty = none.
+    void SetSplashPicture(const std::string& path);
     bool Running();
 
     void SetInterruptCallback(uint32_t callback, uint32_t userData);

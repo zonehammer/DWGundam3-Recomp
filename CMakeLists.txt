@@ -204,6 +204,14 @@ if(WIN32)
                         $<TARGET_FILE_DIR:DWG3Launcher>/${_banner})
         endif()
     endforeach()
+    # The splash picture shown as the game starts (your own, kept out of git like the banner).
+    foreach(_splash splash.jpg splash.png)
+        if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_splash})
+            add_custom_command(TARGET DWG3Launcher POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_splash}
+                        $<TARGET_FILE_DIR:DWG3Launcher>/${_splash})
+        endif()
+    endforeach()
     target_link_libraries(DWG3Launcher PRIVATE comctl32 comdlg32 shell32 winhttp advapi32 winmm ole32 windowscodecs uuid dxgi gdiplus)
     if(DWG3_HAVE_SDL)   # controllers in the launcher, as in the game
         target_link_libraries(DWG3Launcher PRIVATE SDL2::SDL2-static)

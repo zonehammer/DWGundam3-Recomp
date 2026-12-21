@@ -42,6 +42,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -483,6 +484,75 @@ namespace
         return raw;
     }
 
+    // The splash picture (splash.jpg next to the exe): faded in from black, held,
+    // faded out, then the black lifts off the game - 4.5 s from the first frame
+    // the window shows, while the game starts behind it (UI thread only).
+    std::string s_splashPath;
+    std::unique_ptr<xe::ui::ImmediateTexture> s_splash;
+    int s_splashW = 0, s_splashH = 0;
+    bool s_splashDone = true;
+    std::chrono::steady_clock::time_point s_splashStart;
+    bool s_splashStarted = false;
+    constexpr float kSplashIn = 0.8f, kSplashHold = 2.6f, kSplashOut = 0.8f, kSplashLift = 0.3f;
+
+    void LoadSplash()
+    {
+        if (s_splashPath.empty() || !s_immediateDrawer)
+            return;
+        int n = 0;
+        std::ifstream f(std::filesystem::u8path(s_splashPath), std::ios::binary);
+        std::vector<uint8_t> file((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (stbi_uc* rgba = file.empty() ? nullptr
+                                         : stbi_load_from_memory(file.data(), int(file.size()), &s_splashW, &s_splashH, &n, 4))
+        {
+            s_splash = s_immediateDrawer->CreateTexture(uint32_t(s_splashW), uint32_t(s_splashH),
+                                                       xe::ui::ImmediateTextureFilter::kLinear, false, rgba);
+            stbi_image_free(rgba);
+        }
+        s_splashDone = !s_splash;
+        char text[400];
+        std::snprintf(text, sizeof(text), "Renderer: splash picture %s (%dx%d)%s", s_splashPath.c_str(), s_splashW, s_splashH,
+                      s_splash ? "" : " - couldn't be read, not shown");
+        dwg3::renderer_host::Log(text);
+    }
+
+    bool SplashActive() { return !s_splashDone; }
+
+    void DrawSplash(ImGuiIO& io)
+    {
+        if (s_splashDone)
+            return;
+        auto now = std::chrono::steady_clock::now();
+        if (!s_splashStarted)
+        {
+            s_splashStarted = true;
+            s_splashStart = now;
+        }
+        float t = std::chrono::duration<float>(now - s_splashStart).count();
+        const float out = kSplashIn + kSplashHold, black = out + kSplashOut;
+        if (t >= black + kSplashLift)
+        {
+            s_splashDone = true;
+            s_splash.reset();
+            dwg3::renderer_host::Log("Renderer: splash picture done");
+            return;
+        }
+        float picture = t < kSplashIn ? t / kSplashIn : t < out ? 1.0f : t < black ? 1.0f - (t - out) / kSplashOut : 0.0f;
+        float backdrop = t < black ? 1.0f : 1.0f - (t - black) / kSplashLift;
+        picture = picture * picture * (3 - 2 * picture);   // eased
+        ImDrawList* dl = ImGui::GetForegroundDrawList();
+        const ImVec2 size = io.DisplaySize;
+        dl->AddRectFilled(ImVec2(0, 0), size, IM_COL32(0, 0, 0, int(backdrop * 255 + 0.5f)));
+        if (picture > 0 && s_splash && s_splashW > 0 && s_splashH > 0)
+        {
+            // The whole picture, as large as fits, centred.
+            float k = std::min(size.x / s_splashW, size.y / s_splashH);
+            ImVec2 wh(s_splashW * k, s_splashH * k), p0((size.x - wh.x) * 0.5f, (size.y - wh.y) * 0.5f);
+            dl->AddImage(reinterpret_cast<ImTextureID>(s_splash.get()), p0, ImVec2(p0.x + wh.x, p0.y + wh.y), ImVec2(0, 0),
+                         ImVec2(1, 1), IM_COL32(255, 255, 255, int(picture * 255 + 0.5f)));
+        }
+    }
+
     bool PopupPending()
     {
         return s_popupActive || (dwg3::options::AchievementPopups() && dwg3::achievements::HasPopup());
@@ -535,6 +605,7 @@ namespace
                 io.FontDefault = s_fontRegular;
 
             UpdateFps();
+            DrawSplash(io);
             if (dwg3::options::ShowFps())
             {
                 ImGui::SetNextWindowPos(ImVec2(8 * scale, 8 * scale));
@@ -567,6 +638,7 @@ namespace
             }
 
             if (!dwg3::textentry::Active() && !s_overlayOpen && !dwg3::options::ShowFps() && !PopupPending() && s_quitHold < 0 &&
+                !SplashActive() &&
                 !dwg3::photo::Active() && dwg3::photo::Toast().empty())
                 Close();
         }
@@ -2661,6 +2733,7 @@ namespace
         if (!s_imgui)
             return;
         if (!s_overlay && (dwg3::textentry::Active() || s_overlayOpen || dwg3::options::ShowFps() || PopupPending() || s_quitHold >= 0 ||
+                           SplashActive() ||
                            dwg3::photo::Active() || !dwg3::photo::Toast().empty()))
             s_overlay = new OverlayDialog(s_imgui.get());
     }
@@ -2680,6 +2753,7 @@ namespace
         LoadOverlayFonts(s_imgui->GetIO());   // before the font texture is built
         s_imgui->SetPresenterAndImmediateDrawer(presenter, s_immediateDrawer.get());
         ApplyPostProcessing();
+        LoadSplash();
         if (dwg3::options::Fullscreen())
             s_window->app->CallInUIThreadDeferred([] { s_window->window->SetFullscreen(true); });
         UpdateOverlay();
@@ -2996,6 +3070,7 @@ namespace dwg3::renderer
 
     std::string s_shaderCacheRoot;
     void SetShaderCacheRoot(const std::string& path) { s_shaderCacheRoot = path; }
+    void SetSplashPicture(const std::string& path) { s_splashPath = path; }
 
     bool Start(uint8_t* membase, uint32_t titleId)
     {
