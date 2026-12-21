@@ -1285,3 +1285,117 @@ namespace dwg3::prompts
     }
 }
 #endif
+
+#if GAME_DWG3
+// Dynasty Warriors: Gundam 3: the button icons painted into its interface sheets
+// (dwg3_prompt_sheets.h), redrawn in guest memory as a draw first reads a sheet.
+#include "dwg3_prompt_sheets.h"
+namespace dwg3::renderer { void RecheckTextures(); }
+namespace
+{
+    struct DwSheetSeen
+    {
+        size_t sheet = 0;
+        std::vector<std::vector<uint8_t>> original;   // each cell's blocks as the Xbox drew them
+        uint64_t written = 0;                         // hash of cells[0]'s blocks in memory now
+        int art = -1;
+    };
+    std::mutex s_dwLock;
+    std::unordered_map<uint32_t, DwSheetSeen> s_dwSheets;   // physical address -> sheet
+    std::atomic<int> s_dwArt{ -1 };
+}
+
+namespace dwg3::prompts
+{
+    void DwTextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled,
+                       uint32_t endian, uint32_t pitch)
+    {
+        using namespace dwg3::prompt_art;
+        namespace ps = dwg3::prompt_sheets;
+        constexpr uint32_t kDxt5 = 20;
+        if (format != kDxt5 || tiled || endian != 1 || w != 1024 || h != 1024 || pitch < 256)
+            return;
+        const auto& sheets = ps::Sheets();
+        int art = int(WantedArt());
+        std::lock_guard lock(s_dwLock);
+        auto it = s_dwSheets.find(phys);
+        if (it != s_dwSheets.end())
+        {
+            auto now = ps::Read(data, pitch, sheets[it->second.sheet].cells[0]);
+            if (ps::Fnv(now.data(), now.size()) != it->second.written)
+                s_dwSheets.erase(it), it = s_dwSheets.end();   // something else is here now
+            else if (it->second.art == art)
+                return;                                        // ours, still wanted
+        }
+        if (it == s_dwSheets.end())
+        {
+            size_t found = sheets.size();
+            for (size_t i = 0; i < sheets.size() && found == sheets.size(); i++)
+            {
+                auto first = ps::Read(data, pitch, sheets[i].cells[0]);
+                if (ps::Fnv(first.data(), first.size()) == sheets[i].hash)
+                    found = i;
+            }
+            if (found == sheets.size())
+                return;
+            DwSheetSeen seen;
+            seen.sheet = found;
+            for (auto& c : sheets[found].cells)
+                seen.original.push_back(ps::Read(data, pitch, c));
+            seen.written = sheets[found].hash;
+            seen.art = int(Art::Xbox);
+            it = s_dwSheets.insert_or_assign(phys, std::move(seen)).first;
+        }
+        DwSheetSeen& seen = it->second;
+        const ps::Sheet& sheet = sheets[seen.sheet];
+        const Art want = Art(art);
+        dwg3::PrepareHostWrite(0xA0000000u + phys, pitch * 16 * h / 4);
+        int drawn = 0;
+        for (size_t i = 0; i < sheet.cells.size(); i++)
+        {
+            std::vector<uint8_t> blocks = seen.original[i];
+            if (want != Art::Xbox)
+            {
+                Label label;
+                bool redrawn = want == Art::PlayStation ? ps::Redraw(sheet.cells[i], blocks, nullptr)
+                                                        : KeyboardLabel(sheet.cells[i].sym, label) &&
+                                                              ps::Redraw(sheet.cells[i], blocks, &label);
+                if (!redrawn)
+                    blocks = seen.original[i];
+                drawn += redrawn;
+            }
+            ps::Write(data, pitch, sheet.cells[i], blocks);
+            if (i == 0)
+                seen.written = ps::Fnv(blocks.data(), blocks.size());
+        }
+        seen.art = art;
+        static const char* kArt[] = { "Xbox", "PlayStation", "keyboard / mouse" };
+        dwg3::Log("Prompts: %s at %08X - %s art (%d of %zu icons redrawn)", sheet.name, phys, kArt[art], drawn,
+                  sheet.cells.size());
+    }
+
+    // Each frame (VdSwap): twice a second, whether the icons should change - the
+    // option, the controller plugged in or a key binding.
+    void OnFrame()
+    {
+        static int frames = 0;
+        if (++frames % 30)
+            return;
+        static std::string was;
+        int art = int(WantedArt());
+        std::string now = std::to_string(art) + (art == int(Art::Keyboard) ? KeyboardSignature() : std::string());
+        if (was == now)
+            return;
+        static const char* kArt[] = { "Xbox", "PlayStation", "keyboard / mouse" };
+        dwg3::Log("Prompts: %s button icons", kArt[art]);
+        if (!was.empty())
+        {
+            std::lock_guard lock(s_dwLock);
+            for (auto& [phys, seen] : s_dwSheets)
+                seen.art = -1;   // redrawn as the sheet is next read
+            dwg3::renderer::RecheckTextures();
+        }
+        was = now;
+    }
+}
+#endif

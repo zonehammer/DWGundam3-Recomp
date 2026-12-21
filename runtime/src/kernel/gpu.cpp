@@ -823,7 +823,7 @@ constexpr uint32_t kPm4XeSwap = 0x64;
 namespace dwg3::fnc { void FrameTick(); }
 #endif
 
-#if GAME_FR || GAME_LP2
+#if GAME_FR || GAME_LP2 || GAME_DWG3
 namespace dwg3::prompts { void OnFrame(); }
 #endif
 
@@ -883,7 +883,7 @@ static void NotePerformance()
 #if GAME_JWSH
     dwg3::VideoPoll();   // movies at 30 FPS while one plays (kernel/fs.cpp)
 #endif
-#if GAME_FR || GAME_LP2
+#if GAME_FR || GAME_LP2 || GAME_DWG3
     dwg3::prompts::OnFrame();   // button icons follow the input device
 #endif
 #if GAME_FNC
