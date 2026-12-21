@@ -1471,7 +1471,7 @@ namespace
                          "Emulates the console's video memory without render target copies. Can be faster or slower: compare FPS. Needs a restart."))
                 dwg3::options::SetRov(rov);
 #endif
-#if !(GAME_FNC || GAME_DS || GAME_FR)
+#if !(GAME_FNC || GAME_DS || GAME_FR || GAME_DWG3)
             // Fracture: always off (options.cpp - fighter flicker).
             bool adaptive = dwg3::options::AdaptiveWatch();
             if (RowCheck("Fast memory tracking", &adaptive, "Turn off if textures or models glitch."))

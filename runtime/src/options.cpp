@@ -187,7 +187,7 @@ namespace dwg3::options
             std::fprintf(f, "filter = %d\n", s_filter.load());
             std::fprintf(f, "# sharpness (NVIDIA Image Scaling): 0 to 100\n");
             std::fprintf(f, "sharpness = %d\n", s_sharpness.load());
-#if !(GAME_FNC || GAME_DS || GAME_FR)
+#if !(GAME_FNC || GAME_DS || GAME_FR || GAME_DWG3)
             std::fprintf(f, "# adaptive_watch: 1 = skip write traps on memory the game rewrites every frame (faster), 0 = trap every write\n");
             std::fprintf(f, "adaptive_watch = %d\n", s_adaptiveWatch.load());
 #endif
@@ -517,8 +517,8 @@ namespace dwg3::options
             s_gpuWait = std::atoi(v) != 0;
         if (const char* v = std::getenv("DWG3_ADAPTIVE_WATCH"))
             s_adaptiveWatch = std::atoi(v) != 0;
-#if GAME_FNC || GAME_DS || GAME_FR
-        // Fight Night and Fracture: always off, and not offered. Skipping
+#if GAME_FNC || GAME_DS || GAME_FR || GAME_DWG3
+        // Fight Night, Fracture and every new recomp: always off, and not offered. Skipping
         // write traps on pages the game rewrites every frame left the GPU
         // drawing from stale copies now and then (Fight Night: flicker on the
         // fighters that the Xbox and other ports don't have).
