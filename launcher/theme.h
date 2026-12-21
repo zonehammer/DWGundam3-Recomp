@@ -633,7 +633,7 @@ namespace dwg3::theme
         int titleHeight = int(h * 0.50);
         int iconSize = icon ? int(h * 0.62) : 0;
         int titleX = w / 2 + iconSize / 3;
-        RECT box = TextMask(title, w, h, L"FRACTURE", kTitleFaces, titleHeight, FW_BOLD, int(5 * k), titleX,
+        RECT box = TextMask(title, w, h, L"GUNDAM 3", kTitleFaces, titleHeight, FW_BOLD, int(5 * k), titleX,
                             int(h * 0.12), true);
         std::vector<float> glow = title, edge = title;
         Blur(glow, w, h, std::max(3, int(10 * k)));

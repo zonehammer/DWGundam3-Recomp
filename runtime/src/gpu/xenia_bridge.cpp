@@ -1574,7 +1574,7 @@ namespace
                 // button, and a lava rule under it (as the launcher's banner edge).
                 ImGui::PushFont(s_fontBold ? s_fontBold : ImGui::GetFont());
                 ImGui::SetWindowFontScale(1.3f);
-                ImGui::TextColored(ImVec4(1.0f, 0.47f, 0.1f, 1.0f), "FRACTURE");
+                ImGui::TextColored(ImVec4(1.0f, 0.47f, 0.1f, 1.0f), "DW GUNDAM 3");
                 ImGui::SameLine(0, em * 0.4f);
                 ImGui::TextColored(ImVec4(0.92f, 0.89f, 0.85f, 1.0f), "RECOMPILED");
                 ImGui::SetWindowFontScale(1.0f);
