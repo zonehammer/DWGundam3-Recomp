@@ -1,41 +1,67 @@
-# Dynasty Warriors Gundam 3 Recompiled
+<p align="center"><img src="docs/banner.jpg" alt="Dynasty Warriors Gundam 3 Recompiled, native PC port" width="100%"></p>
 
-A work-in-progress native Windows port of **Dynasty Warriors: Gundam 3** (Xbox 360, 2010,
-Omega Force / Koei / Namco Bandai) made by **static recompilation**: the game's PowerPC code
-is translated to C++ and compiled for x64, then run on a small runtime that plays the part
-of the console. Graphics and audio use [Xenia](https://github.com/xenia-project/xenia)'s
-GPU and audio emulation; the recompiler is [XenonRecomp](https://github.com/hedge-dev/XenonRecomp).
+<h1 align="center">Dynasty Warriors Gundam 3 Recompiled</h1>
 
-It is built on the runtime, launcher and tools of
-[WET Recompiled](https://github.com/zonehammer/wet-recomp),
-[Conan Recompiled](https://github.com/zonehammer/conan-recomp),
-[Fight Night Champion Recompiled](https://github.com/zonehammer/fightnight-recomp),
-[Dark Sector Recompiled](https://github.com/zonehammer/darksector-recomp),
-[Fracture Recompiled](https://github.com/zonehammer/Fracture-recomp) and
-the Lost Planet 2 recomp.
+<p align="center">A native Windows port of <b>Dynasty Warriors: Gundam 3</b> (Xbox 360), built from your own disc.</p>
 
-**This repository contains no game data.** You need your own copy of Dynasty Warriors:
-Gundam 3. The build extracts your disc and generates the C++ on your machine; nothing
-derived from the game is ever committed.
+<p align="center">
+  <a href="https://github.com/zonehammer/DWGundam3-Recomp/releases/latest"><img src="https://img.shields.io/github/v/release/zonehammer/DWGundam3-Recomp?label=release&color=d62830" alt="Latest release"></a>
+  <a href="https://github.com/zonehammer/DWGundam3-Recomp/actions/workflows/windows.yml"><img src="https://img.shields.io/github/actions/workflow/status/zonehammer/DWGundam3-Recomp/windows.yml?branch=main&label=build" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-1d4fb8" alt="Windows 10 and 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-e8b030" alt="MIT licence"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/zonehammer/DWGundam3-Recomp/releases/latest"><b>Download</b></a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#installing-windows-1011-64-bit">Installing</a> ·
+  <a href="https://github.com/zonehammer/DWGundam3-Recomp/issues">Report a problem</a>
+</p>
+
+> [!IMPORTANT]
+> **This repository contains no game data.** You need your own copy of Dynasty Warriors: Gundam 3
+> for Xbox 360. Setup extracts your disc and builds the game on your PC.
+
+## Screenshots
+
+**Launcher**
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/launcher-general.png" alt="Launcher, General page"> | <img src="docs/screenshots/launcher-graphics.png" alt="Launcher, Graphics page"> |
+| <img src="docs/screenshots/launcher-display.png" alt="Launcher, Display page"> | <img src="docs/screenshots/launcher-performance.png" alt="Launcher, Performance page"> |
+
+**In the game: the F1 menu**
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/f1-graphics.jpg" alt="F1 menu, Graphics page, over a mission"> | <img src="docs/screenshots/f1-display.jpg" alt="F1 menu, Display page, over a mission"> |
+| <img src="docs/screenshots/f1-controls.jpg" alt="F1 menu, Controls page, over a mission"> | <img src="docs/screenshots/mission.jpg" alt="The start of a mission"> |
+
+## Features
+
+| | |
+|---|---|
+| **Frame rate** | 60 (the game's own), 40 or 30, in missions and menus, always at the right game speed |
+| **Resolution** | 720p, 1440p or 4K |
+| **Field of view** | 50 to 110 degrees, changes straight away |
+| **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
+| **Controls** | Controllers, or keyboard and mouse with your own key bindings |
+| **Button prompts** | Xbox, PlayStation or keyboard / mouse, picked automatically or by you |
+| **Launcher and F1 menu** | In the game's own style; both work with a controller (Back + Start opens the F1 menu) |
+| **Cheats** | God mode and infinite SP, off by default |
+| **Saves** | Backed up when you start the game; import them from Xenia or another PC |
+| **Languages** | English, German, French, Spanish and Italian |
 
 ## Status
 
-**0.1.0, the first release: playable.** It starts, plays its movies, loads and saves, and
-missions run at the right speed. It is still early: nobody has played it from start to
-finish yet, so please [report](https://github.com/zonehammer/DWGundam3-Recomp/issues) what you find.
+**Playable, and still early.** It starts, plays its movies, loads and saves, and missions run at the
+right speed. Nobody has played it from start to finish yet, so please
+[report](https://github.com/zonehammer/DWGundam3-Recomp/issues) what you find.
 
-- **Frame rate:** 60 (the game's own), 40 or 30, in missions and menus, always at the right
-  game speed. If a mission drops below 60 the game keeps its speed instead of going into slow motion.
-- **Picture:** 720p, 1440p or 4K, field of view 50-110 degrees, FXAA / SMAA, AMD FSR / CAS and
-  NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters.
-- **Controls:** controllers, or keyboard and mouse with your own key bindings. Button prompts
-  can show Xbox, PlayStation or keyboard / mouse icons.
-- **Launcher and F1 menu** in the game's own style; the F1 menu works with a controller (Back + Start).
-- **Cheats:** god mode and infinite SP, off by default.
-- **Saves:** backed up at every start; import them from Xenia or another PC in the launcher.
-
-Not in yet, or not tested: online play (there are no servers), frame rates above 60, big
-battles at 30 / 40 FPS, split screen, and handheld PCs.
+Not tested yet: big battles at 30 / 40 FPS, split screen, and handheld PCs. There is no online play,
+and no frame rate above 60.
 
 ## Installing (Windows 10/11, 64-bit)
 
@@ -75,6 +101,9 @@ saves and settings stay.
 
 ## How it works
 
+The game is made native by **static recompilation**: its PowerPC code is translated to C++ and compiled
+for x64, then run on a small runtime that plays the part of the console.
+
 1. `tools/prepare_game.py` extracts the disc into `game/extracted/`.
 2. A patched XenonRecomp translates `default.xex` into C++ files in `generated/ppc/`,
    guided by `config/DWG3_config.toml` and `config/DWG3_switch_tables.toml`
@@ -97,11 +126,21 @@ saves and settings stay.
 - [SDL2](https://www.libsdl.org/), [Dear ImGui](https://github.com/ocornut/imgui),
   [FFmpeg](https://ffmpeg.org/), [NVIDIA Image Scaling](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling).
 
+It is built on the runtime, launcher and tools of the earlier recomps:
+[Lost Planet 2](https://github.com/zonehammer/LostPlanet2-Recomp),
+[Stranglehold](https://github.com/zonehammer/Stranglehold-recomp),
+[Fracture](https://github.com/zonehammer/Fracture-recomp),
+[Dark Sector](https://github.com/zonehammer/darksector-recomp),
+[Fight Night Champion](https://github.com/zonehammer/fightnight-recomp),
+[Conan](https://github.com/zonehammer/conan-recomp) and
+[WET](https://github.com/zonehammer/wet-recomp).
+
 ## Legal
 
 Dynasty Warriors Gundam 3 Recompiled's own code is released under the [MIT licence](LICENSE); the third-party
 projects keep their own licences. This project contains no game code or assets (the icon, launcher
-background and splash picture are AI-generated, not taken from the game) and is
+background, banner and splash picture are AI-generated, not taken from the game; the screenshots show
+the game running) and is
 intended for people who own a legitimate copy of Dynasty Warriors: Gundam 3. It is not affiliated
 with or endorsed by Koei Tecmo, Omega Force, Bandai Namco or Sotsu/Sunrise.
 Dynasty Warriors and Gundam are trademarks of their respective owners.
