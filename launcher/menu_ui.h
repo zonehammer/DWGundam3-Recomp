@@ -35,7 +35,29 @@ namespace dwg3::ui
     // kTeal / kTealLit are the accent: the game's red.
     constexpr COLORREF kTeal = RGB(228, 38, 76), kTealLit = RGB(255, 112, 140), kWhite = RGB(244, 246, 248), kGrey = RGB(186, 190, 196),
                        kBlack = RGB(26, 28, 32), kOrange = RGB(228, 38, 76), kOff = RGB(120, 126, 134), kInk = RGB(36, 38, 44),
-                       kSilverHi = RGB(236, 238, 240), kSilverLo = RGB(170, 175, 182), kPanel = RGB(30, 33, 38), kPanelHi = RGB(48, 52, 58);
+                       kSilverHi = RGB(240, 244, 250), kSilverLo = RGB(172, 184, 204), kPanel = RGB(10, 17, 38), kPanelHi = RGB(26, 44, 88);
+    // The Gundam's own colours, and the gold of the game's pilot names and stat bars.
+    constexpr COLORREF kBlue = RGB(36, 92, 200), kBlueDeep = RGB(10, 24, 66), kNavy = RGB(12, 22, 54), kGold = RGB(255, 208, 64),
+                       kGreen = RGB(70, 226, 132), kRed = RGB(228, 38, 76);
+    // Each section has a colour of its own (as the F1 menu's).
+    inline COLORREF Accent(const std::wstring& section)
+    {
+        static const std::pair<const wchar_t*, COLORREF> kColours[] = {
+            { L"General", RGB(58, 134, 255) }, { L"Display", RGB(28, 200, 220) }, { L"Graphics", RGB(170, 100, 255) },
+            { L"Performance", RGB(255, 150, 36) }, { L"Controls", RGB(62, 210, 116) }, { L"Cheats", RGB(255, 74, 110) },
+            { L"Help", RGB(255, 208, 64) },
+        };
+        for (auto& [name, colour] : kColours)
+            if (section == name)
+                return colour;
+        return RGB(58, 134, 255);
+    }
+    inline COLORREF s_accent = RGB(58, 134, 255);   // the open section's
+    inline COLORREF Blend2(COLORREF a, COLORREF b, float t)
+    {
+        auto m = [&](int x, int y) { return int(x + (y - x) * t); };
+        return RGB(m(GetRValue(a), GetRValue(b)), m(GetGValue(a), GetGValue(b)), m(GetBValue(a), GetBValue(b)));
+    }
     constexpr float kPi = 3.14159265f;
 
     inline float s_k = 0.5625f;   // pixels per unit of the 1920 x 1080 layout
@@ -185,6 +207,57 @@ namespace dwg3::ui
             const Gdiplus::PointF p[5] = { { x, mid }, { x + tip, y }, { x + w_, y }, { x + w_ - tip * 0.6f, y + h_ }, { x + tip, y + h_ } };
             Fill(p, 5, RGB(255, 96, 128), RGB(196, 18, 58), y, y + h_, a);
             Line(x + tip, y + 1, x + w_, y + 1, 1.5f, RGB(255, 200, 212), a);
+            // A gold tip where the blade ends.
+            const float s = h_ * 0.22f, sl = tip * 0.6f;
+            const Gdiplus::PointF t[4] = { { x + w_ - s, y }, { x + w_, y }, { x + w_ - sl, y + h_ }, { x + w_ - sl - s, y + h_ } };
+            Gdiplus::SolidBrush gold(C(kGold, a));
+            g->FillPolygon(&gold, t, 4);
+        }
+        // A slanted stripe (leaning as the header band does) in one colour.
+        void Slash(float x, float y, float w_, float h_, float lean, COLORREF col, float a = 1)
+        {
+            const Gdiplus::PointF p[4] = { { x + lean, y }, { x + lean + w_, y }, { x + w_, y + h_ }, { x, y + h_ } };
+            Gdiplus::SolidBrush brush(C(col, a));
+            g->FillPolygon(&brush, p, 4);
+        }
+        // The game's stat bar: a slanted trough, filled from yellow to orange (or white when chosen).
+        void Gauge(float x, float y, float w_, float h_, float full, bool lit)
+        {
+            const float lean = h_ * 0.9f;
+            auto shape = [&](float x0, float x1, Gdiplus::PointF* p) {
+                p[0] = { x0 + lean, y }, p[1] = { x1 + lean, y }, p[2] = { x1, y + h_ }, p[3] = { x0, y + h_ };
+            };
+            Gdiplus::PointF p[4];
+            shape(x, x + w_, p);
+            Gdiplus::SolidBrush trough(C(RGB(0, 0, 0), 0.62f));
+            g->FillPolygon(&trough, p, 4);
+            Outline(p, 4, lit ? RGB(255, 214, 224) : RGB(96, 122, 176), std::max(1.0f, h_ * 0.08f), 0.9f);
+            if (full <= 0.001f)
+                return;
+            Gdiplus::PointF q[4];
+            shape(x, x + w_ * full, q);
+            Gdiplus::LinearGradientBrush fill(Gdiplus::PointF(x - 1, 0), Gdiplus::PointF(x + w_ + lean + 1, 0), C(RGB(255, 236, 120)),
+                                              C(RGB(255, 112, 24)));
+            g->FillPolygon(&fill, q, 4);
+            Line(x + lean, y + h_ * 0.22f, x + w_ * full + lean * 0.8f, y + h_ * 0.22f, std::max(1.0f, h_ * 0.16f), RGB(255, 255, 255), 0.55f);
+            for (int i = 1; i < 10; i++)   // the bar's ticks
+                Line(x + lean + w_ * i / 10, y, x + w_ * i / 10, y + h_, 1, RGB(0, 0, 0), 0.28f);
+        }
+        // Warning stripes, as on a hangar's floor.
+        void Hazard(float x, float y, float w_, float h_, float a = 1)
+        {
+            g->SetClip(Gdiplus::RectF(x, y, w_, h_));
+            Rect(x, y, w_, h_, RGB(24, 24, 28), a);
+            for (float at = x - h_; at < x + w_ + h_; at += h_ * 2.4f)
+                Slash(at, y, h_ * 1.2f, h_, h_, kGold, a);
+            g->ResetClip();
+        }
+        // A corner of the panel's frame: dx, dy = the way its arms run.
+        void Corner(float x, float y, float s, int dx, int dy, float width, COLORREF col)
+        {
+            const Gdiplus::PointF p[3] = { { x + dx * s, y }, { x, y }, { x, y + dy * s } };
+            Gdiplus::Pen pen(C(col), width);
+            g->DrawLines(&pen, p, 3);
         }
         // A slanted plate: silver, or red when chosen.
         void Plate(float x, float y, float w_, float h_, bool hot, bool quit = false, bool enabled = true)
@@ -195,15 +268,15 @@ namespace dwg3::ui
                 Fill(p, 4, RGB(255, 96, 128), RGB(196, 18, 58), y, y + h_);
             else
                 Fill(p, 4, kSilverHi, kSilverLo, y, y + h_, enabled ? 1 : 0.6f);
-            Outline(p, 4, quit ? RGB(176, 24, 52) : hot ? RGB(255, 190, 204) : RGB(110, 116, 124), std::max(1.0f, (quit ? 3.0f : 2.0f) * s_k));
+            Outline(p, 4, quit ? RGB(176, 24, 52) : hot ? kGold : kBlue, std::max(1.0f, (quit ? 3.0f : 2.0f) * s_k));
         }
         // A dark pill with pointed ends (the game's help line and prompts).
         void Pill(float x, float y, float w_, float h_)
         {
             const float t = h_ * 0.42f, mid = y + h_ / 2;
             const Gdiplus::PointF p[6] = { { x, mid }, { x + t, y }, { x + w_ - t, y }, { x + w_, mid }, { x + w_ - t, y + h_ }, { x + t, y + h_ } };
-            Fill(p, 6, RGB(74, 78, 86), RGB(34, 36, 42), y, y + h_, 0.98f);
-            Outline(p, 6, RGB(150, 156, 164), std::max(1.0f, 2 * s_k));
+            Fill(p, 6, RGB(44, 78, 156), RGB(12, 24, 62), y, y + h_, 0.98f);
+            Outline(p, 6, RGB(150, 184, 244), std::max(1.0f, 2 * s_k));
         }
         // The thin rule under an item: along, a short step down, then on.
         void Kinked(float x0, float x1, float y, COLORREF c, float a = 1)
@@ -349,7 +422,7 @@ namespace dwg3::ui
 
     inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with the open section
     // The sections: the game's list down the left, the chosen one on a red blade.
-    constexpr float kListW = 640, kListY = 410, kListPitch = 84;
+    constexpr float kListW = 640, kListY = 398, kListPitch = 80;
     // The help line: a dark pill at the top right, over the foot of the picture (as the F1 menu).
     constexpr float kHelpX = 900, kHelpY = 318, kHelpW = 980, kHelpH = 56;
     inline float ItemY(int i, int count) { (void)count; return kListY + (float(i) + 0.5f) * kListPitch; }
@@ -362,12 +435,12 @@ namespace dwg3::ui
         Canvas& c = *s_page;
         const float k = s_k, W = float(c.w), H = float(c.h), u = std::max(1.0f, 2 * k);
         // Brushed silver, soft light streaks and faint hexagons, as the game's menus.
-        c.Shade(0, 0, W, H, RGB(236, 238, 240), 1, RGB(150, 155, 162), 1);
+        c.Shade(0, 0, W, H, RGB(242, 246, 252), 1, RGB(142, 162, 200), 1);
         for (int i = 0; i < 5; i++)
         {
             const float x = (300 + i * 400) * k;
             const Gdiplus::PointF q[4] = { { x, 0 }, { x + 90 * k, 0 }, { x - 180 * k, H }, { x - 270 * k, H } };
-            Gdiplus::SolidBrush streak(C(RGB(255, 255, 255), 0.07f));
+            Gdiplus::SolidBrush streak(C(RGB(255, 255, 255), 0.16f));
             c.g->FillPolygon(&streak, q, 4);
         }
         const float r = 80 * k;
@@ -375,8 +448,8 @@ namespace dwg3::ui
             for (int col = 0; col < 14; col++)
             {
                 const float x = (820 + col * 120) * k, y = (400 + row * 138.6f + (col & 1) * 69.3f) * k;
-                c.Hexagon(x, y, r * 0.9f, RGB(255, 255, 255), 0.16f, 1.5f * u);
-                c.Hexagon(x + u, y + u, r * 0.9f, RGB(80, 86, 94), 0.10f, u);
+                c.Hexagon(x, y, r * 0.9f, RGB(255, 255, 255), 0.22f, 1.5f * u);
+                c.Hexagon(x + u, y + u, r * 0.9f, RGB(30, 70, 160), 0.12f, u);
             }
         DIBSECTION d{};
         if (art && c.bits && GetObjectW(art, sizeof(d), &d) && d.dsBm.bmBits && d.dsBm.bmBitsPixel == 32)
@@ -394,14 +467,21 @@ namespace dwg3::ui
                     c.Blend(x0 + x, y, RGB(p[2], p[1], p[0]), a);
                 }
         }
-        c.Line(float(K(kArtX)), float(K(kHeadH)), W, float(K(kHeadH)), u, RGB(110, 116, 124), 0.6f);
+        // The foot of the picture: blue, then gold and red, as on the Gundam's chest.
+        {
+            const float y = kHeadH * k, t = 7 * k;
+            c.Rect(kArtX * k, y, W - kArtX * k, t, kBlue);
+            c.Slash(1500 * k, y, 60 * k, t, t, kGold);
+            c.Slash(1564 * k, y, W, t, t, kRed);
+        }
+        c.Hazard(0, H - 14 * k, W, 14 * k);
         // The version on a silver tab at the top right.
         {
             const float w = Width(version, { 25, true, 0 }) / k + 80, left = 1920 - w, top = 0, bottom = 52;
             const Gdiplus::PointF q[4] = { { (left + 28) * k, top }, { W, top }, { W, bottom * k }, { left * k, bottom * k } };
             c.Fill(q, 4, kSilverHi, kSilverLo, 0, bottom * k);
-            c.Outline(q, 4, RGB(110, 116, 124), u / 2);
-            Text(c, { 25, true, 0 }, 1890 * k, bottom / 2 * k, 0, kInk, version, TA_RIGHT);
+            c.Outline(q, 4, kBlue, u);
+            Text(c, { 25, true, 0 }, 1890 * k, bottom / 2 * k, 0, kNavy, version, TA_RIGHT);
         }
         // The options: the game's dark data panel in a silver frame.
         {
@@ -410,9 +490,9 @@ namespace dwg3::ui
             c.Shade(x, y, w, h, kPanelHi, 1, kPanel, 1);
             c.g->SetClip(Gdiplus::RectF(x, y, w, h));
             for (float gx = x + 36 * k; gx < x + w; gx += 36 * k)
-                c.Line(gx, y, gx, y + h, u / 2, RGB(255, 255, 255), 0.03f);
+                c.Line(gx, y, gx, y + h, u / 2, RGB(120, 170, 255), 0.07f);
             for (float gy = y + 36 * k; gy < y + h; gy += 36 * k)
-                c.Line(x, gy, x + w, gy, u / 2, RGB(255, 255, 255), 0.03f);
+                c.Line(x, gy, x + w, gy, u / 2, RGB(120, 170, 255), 0.07f);
             c.g->ResetClip();
             Gdiplus::Pen edge(C(RGB(0, 0, 0), 0.85f), u / 2);
             c.g->DrawRectangle(&edge, x, y, w, h);
@@ -427,16 +507,44 @@ namespace dwg3::ui
     {
         (void)index;
         (void)count;
+        s_accent = Accent(name);
         if (!s_page || !s_wall)
             return;
         Canvas& c = *s_wall;
         c.Copy(*s_page, 0, 0);
         const float k = s_k, u = std::max(1.0f, 2 * k), bandW = 860, y1 = 196, slant = y1 * 0.45f;
         const Gdiplus::PointF band[4] = { { 0, 0 }, { bandW * k, 0 }, { (bandW - slant) * k, y1 * k }, { 0, y1 * k } };
-        c.Fill(band, 4, RGB(84, 88, 96), RGB(26, 28, 32), 0, y1 * k);
-        c.Line(0, (y1 + 4) * k, (bandW - slant) * k, (y1 + 4) * k, 2 * u, kSilverHi);
-        Text(c, { 22, true, 5 }, 44 * k, 34 * k, 0, RGB(196, 200, 206), L"DW GUNDAM 3 RECOMPILED");
-        GameText(c, 92, 40 * k, 118 * k, RGB(255, 255, 255), name, TA_LEFT, RGB(16, 18, 22));
+        // Blue, and beside it stripes in white, red and gold.
+        {
+            float at = bandW - slant;
+            const std::pair<float, COLORREF> stripes[] = { { 14, RGB(255, 255, 255) }, { 40, kRed }, { 8, RGB(255, 255, 255) }, { 18, kGold } };
+            for (auto& [wide, colour] : stripes)
+                c.Slash(at * k, 0, wide * k, y1 * k, slant * k, colour), at += wide;
+        }
+        c.Fill(band, 4, RGB(48, 112, 224), RGB(12, 30, 84), 0, y1 * k);
+        {
+            // Lighter hexagons inside the band.
+            Gdiplus::GraphicsPath path;
+            path.AddPolygon(band, 4);
+            c.g->SetClip(&path);
+            for (int col = 0; col < 8; col++)
+                for (int row = 0; row < 3; row++)
+                    c.Hexagon((430 + col * 66) * k, (10 + row * 76 + (col & 1) * 38) * k, 40 * k, RGB(170, 206, 255), 0.05f + col * 0.03f, u);
+            c.g->ResetClip();
+        }
+        c.Rect(0, (y1 + 2) * k, (bandW - slant) * k, 7 * k, s_accent);
+        Text(c, { 22, true, 5 }, 44 * k, 34 * k, 0, kGold, L"DW GUNDAM 3 RECOMPILED");
+        GameText(c, 92, 40 * k, 118 * k, RGB(255, 255, 255), name, TA_LEFT, RGB(6, 14, 44), RGB(120, 180, 255));
+        // The panel in the section's colour: a bar down its left, brackets at its corners.
+        {
+            const float x = (kPanelX - 30) * k, y = (kPanelY - 8) * k, w = (1890 - kPanelX + 30) * k, h = (948 - kPanelY + 8) * k, f = 7 * k, s = 54 * k;
+            c.Rect(x, y, 8 * k, h, s_accent);
+            c.Shade(x + 8 * k, y, w - 8 * k, 90 * k, s_accent, 0.20f, s_accent, 0);
+            c.Corner(x - f, y - f, s, 1, 1, 8 * k, s_accent);
+            c.Corner(x + w + f, y - f, s, -1, 1, 8 * k, s_accent);
+            c.Corner(x - f, y + h + f, s, 1, -1, 8 * k, s_accent);
+            c.Corner(x + w + f, y + h + f, s, -1, -1, 8 * k, s_accent);
+        }
         c.Finish();
     }
 
@@ -507,7 +615,7 @@ namespace dwg3::ui
         }
         if (d.kind == Kind::Note)
         {
-            Text(c, { 23, false, 0 }, 0, mid, w, RGB(52, 56, 64), text);
+            Text(c, { 23, false, 0 }, 0, mid, w, kNavy, text);
             return;
         }
         if (d.kind == Kind::Tab)
@@ -518,19 +626,24 @@ namespace dwg3::ui
             {
                 if (lit)
                     c.Blade(12 * k, h * 0.14f, w - 24 * k, h * 0.72f, 0.35f);
-                c.Kinked(0, w - 24 * k, h * 0.86f, RGB(84, 90, 98), 0.8f);
+                c.Kinked(0, w - 24 * k, h * 0.86f, kBlue, 0.75f);
             }
-            GameText(c, 46, 66 * k, mid, RGB(255, 255, 255), text, TA_LEFT, d.on || lit ? RGB(110, 10, 34) : RGB(34, 36, 42),
+            // The section's colour on two slanted chips before its name.
+            const COLORREF own = Accent(text);
+            if (!d.on)
+            {
+                c.Slash(24 * k, mid - 17 * k, 16 * k, 34 * k, 14 * k, own);
+                c.Slash(46 * k, mid - 17 * k, 6 * k, 34 * k, 14 * k, own, 0.6f);
+            }
+            GameText(c, 46, (d.on ? 66 : 82) * k, mid, RGB(255, 255, 255), text, TA_LEFT, d.on || lit ? RGB(110, 10, 34) : kNavy,
                      d.on ? kTeal : CLR_INVALID);
-            if (lit && !d.on)
-                c.Chevrons(34 * k, mid, 11 * k, 1, RGB(255, 255, 255));
             return;
         }
         if (d.kind == Kind::Foot || d.kind == Kind::Play)
         {
             const bool play = d.kind == Kind::Play;
             c.Plate(u, u, w - 2 * u, h - 2 * u, (play && enabled) || lit, false, enabled);
-            GameText(c, play ? 54.0f : 28.0f, w / 2, mid, !enabled ? kOff : (play || lit) ? RGB(255, 255, 255) : kInk, text, TA_CENTER,
+            GameText(c, play ? 54.0f : 28.0f, w / 2, mid, !enabled ? kOff : (play || lit) ? RGB(255, 255, 255) : kNavy, text, TA_CENTER,
                      (play || lit) && enabled ? RGB(110, 10, 34) : CLR_INVALID, play && lit ? kTeal : CLR_INVALID);
             return;
         }
@@ -540,36 +653,45 @@ namespace dwg3::ui
         if (lit)
             c.Blade(6 * k, h * 0.14f, w - 12 * k, h * 0.72f);
         else
-            c.Kinked(12 * k, w, h - 2, RGB(120, 126, 134), 0.6f);
+            c.Kinked(12 * k, w, h - 2, Blend2(s_accent, RGB(120, 150, 210), 0.45f), 0.55f);
         const float y = mid - k;
-        GameText(c, 30, 46 * k, y, !enabled ? kOff : lit ? RGB(255, 255, 255) : kGrey, text, TA_LEFT, lit ? RGB(110, 10, 34) : CLR_INVALID);
+        GameText(c, 30, 46 * k, y, !enabled ? kOff : lit ? RGB(255, 255, 255) : RGB(214, 226, 246), text, TA_LEFT, lit ? RGB(110, 10, 34) : CLR_INVALID);
         (void)split;
-        const COLORREF ink = RGB(255, 255, 255);
+        const COLORREF ink = lit ? RGB(255, 255, 255) : kGold;   // gold, as the game's pilot names
         const Style plain{ 27, false, 0 };
         if (d.kind == Kind::Slider)
         {
             const float x1 = vx + kSliderW * k, x = vx + kSliderW * k * float(d.value - d.lo) / float(std::max(1, d.hi - d.lo));
-            c.Line(vx, y, x1, y, 5 * u, RGB(0, 0, 0), 0.6f);
-            c.Line(vx, y, x1, y, 1.5f * u, RGB(150, 156, 164), 0.5f);
-            c.Line(vx, y, x, y, 2.6f * u, lit ? RGB(255, 255, 255) : kTeal);
-            c.Node(x, y, (lit ? 11 : 9) * k, lit);
-            Text(c, plain, vx + vw - 12 * k, y, 0, ink, std::to_wstring(d.value) + d.suffix, TA_RIGHT);
+            const float bar = 20 * k;
+            c.Gauge(vx, y - bar / 2, x1 - vx, bar, (x - vx) / (x1 - vx), lit);
+            c.Node(x + bar * 0.45f, y, (lit ? 14 : 12) * k, lit);
+            Text(c, plain, vx + vw - 34 * k, y, 0, ink, std::to_wstring(d.value) + d.suffix, TA_RIGHT);
             return;
         }
         if (d.kind == Kind::Button)
         {
             const float bw = std::max(150.0f * k, Width(d.button, { 25, true, 1.5f }) + 70 * k), bh = 46 * k;
             c.Plate(vx, y - bh / 2, bw, bh, lit, false, enabled);
-            GameText(c, 25, vx + bw / 2, y, !enabled ? kOff : lit ? RGB(255, 255, 255) : kInk, d.button, TA_CENTER,
+            GameText(c, 25, vx + bw / 2, y, !enabled ? kOff : lit ? RGB(255, 255, 255) : kNavy, d.button, TA_CENTER,
                      lit && enabled ? RGB(110, 10, 34) : CLR_INVALID);
             return;
         }
         const bool off = d.kind == Kind::Check && !d.value;
         const std::wstring value = d.kind == Kind::Check ? (d.value ? L"On" : L"Off")
                                    : d.value >= 0 && size_t(d.value) < d.items.size() ? d.items[size_t(d.value)] : L"";
-        Text(c, plain, vx + vw / 2, y, vw - 100 * k, off ? (lit ? RGB(255, 210, 220) : RGB(140, 146, 152)) : ink, value, TA_CENTER);
+        const bool lamp = d.kind == Kind::Check;
+        Text(c, plain, vx + vw / 2, y, vw - 100 * k, off ? (lit ? RGB(255, 210, 220) : RGB(126, 142, 176)) : lamp && !lit ? kGreen : ink, value, TA_CENTER);
+        if (lamp)
+        {
+            // A lamp before On / Off, as on a cockpit's panel.
+            const float lx = vx + vw / 2 - 52 * k, lr = 8 * k;
+            for (int i = 3; !off && i > 0; i--)
+                c.Disc(lx, y, lr * (1 + i * 0.5f), kGreen, 0.14f);
+            c.Disc(lx, y, lr, off ? RGB(40, 52, 84) : kGreen);
+            c.Arc(lx, y, lr, std::max(1.0f, 2 * k), off ? RGB(100, 118, 160) : RGB(220, 255, 232));
+        }
         for (int side : { -1, 1 })
-            c.Chevrons(vx + (side < 0 ? 22 * k : vw - 22 * k), y, 12 * k, side, lit ? RGB(255, 255, 255) : RGB(150, 156, 164), lit ? 1 : 0.55f);
+            c.Chevrons(vx + (side < 0 ? 22 * k : vw - 44 * k), y, 12 * k, side, lit ? RGB(255, 255, 255) : s_accent, lit ? 1 : 0.9f);
     }
 
     // ---- The list that opens from a row (an owner-drawn menu) ----
@@ -581,7 +703,7 @@ namespace dwg3::ui
         HMENU menu = CreatePopupMenu();
         MENUINFO mi{ sizeof(mi) };
         mi.fMask = MIM_BACKGROUND;
-        mi.hbrBack = theme::Brush(RGB(10, 14, 15));
+        mi.hbrBack = theme::Brush(kNavy);
         SetMenuInfo(menu, &mi);
         for (size_t i = 0; i < s_menuItems.size(); i++)
             AppendMenuW(menu, MF_OWNERDRAW | (s_menuItems[i].id ? 0 : MF_DISABLED), UINT_PTR(s_menuItems[i].id), LPCWSTR(i));
@@ -616,7 +738,7 @@ namespace dwg3::ui
             const int w = d.rcItem.right - d.rcItem.left, h = d.rcItem.bottom - d.rcItem.top;
             Canvas c(w, h);
             RECT all{ 0, 0, w, h };
-            FillRect(c.dc, &all, theme::Brush(RGB(10, 14, 15)));
+            FillRect(c.dc, &all, theme::Brush(kNavy));
             const bool hot = item.id && (d.itemState & ODS_SELECTED);
             if (!item.id)
                 c.Line(float(K(16)), h * 0.5f, float(w - K(16)), h * 0.5f, 1, kTeal, 0.5f);
@@ -627,7 +749,7 @@ namespace dwg3::ui
                     c.Shade(0, 0, float(w), float(h), kTeal, 0.12f, kTeal, 0.5f);
                     c.Rect(0, h - 2.0f, float(w), 2, kTealLit);
                 }
-                Text(c, { 27, false, 0 }, float(K(22)), h * 0.5f, float(w - K(30)), hot ? RGB(255, 255, 255) : item.current ? kTeal : kWhite, item.text);
+                Text(c, { 27, false, 0 }, float(K(22)), h * 0.5f, float(w - K(30)), hot ? RGB(255, 255, 255) : item.current ? kGold : kWhite, item.text);
             }
             c.Finish();
             BitBlt(d.hDC, d.rcItem.left, d.rcItem.top, w, h, c.dc, 0, 0, SRCCOPY);

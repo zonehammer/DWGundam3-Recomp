@@ -32,5 +32,6 @@ namespace dwg3::renderer
     float DisplayAspect() { return 16.0f / 9.0f; }
     void NoteGameplayView() {}
     void SaveScreenshot() {}
+    void SaveWindowPicture() {}
     void RefreshOverlay() {}
 }

@@ -84,6 +84,7 @@ namespace dwg3::renderer
     void SetQuitHold(float progress);
     // Saves the game's next frame (without the overlay) to screenshots\DWG3_<date>_<time>.png (F12).
     void SaveScreenshot();
+    void SaveWindowPicture();   // a test: the window with its menus (DWG3_AUTOPRESS SHOT)
     // Makes sure the overlay exists to draw something new (photo mode, a message); any thread.
     void RefreshOverlay();
 }

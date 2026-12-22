@@ -229,12 +229,16 @@ namespace dwg3::options
 
 namespace dwg3::fps
 {
+    std::atomic<int> g_slowMs{ 0 };   // a test (DWG3_AUTOPRESS SLOW:n): every frame takes n ms longer
+
     // Before each swap: below 60 FPS, a wait on an even schedule at the exact (V-Sync
     // paced) rate. The guest vblank stays at 60.
     void CapFrame()
     {
         static Clock::time_point next;
         static int capBefore = 0;
+        if (int slow = g_slowMs.load(std::memory_order_relaxed); slow > 0 && s_mission)
+            std::this_thread::sleep_for(std::chrono::milliseconds(slow));
         const int fps = dwg3::options::Fps();
         if (fps <= 0 || fps >= 60)
         {

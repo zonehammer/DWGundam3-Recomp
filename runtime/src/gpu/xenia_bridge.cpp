@@ -290,6 +290,7 @@ namespace
     std::atomic<bool> s_running{ false };
 
 #if XE_PLATFORM_WIN32
+    HWND s_windowHwnd = nullptr;   // the game window (WindowPictureThread)
     // The game window: Xenia's Win32 window and app context, on their own UI thread.
     struct GameWindow : xe::ui::WindowListener
     {
@@ -317,6 +318,8 @@ namespace
                 self->window = xe::ui::Window::Create(*self->app, "Dynasty Warriors: Gundam 3 (recompiled)", uint32_t(height * aspect + 0.5f),
                                                       height);
                 ok = self->window && (self->window->AddListener(self), self->window->Open());
+                if (ok)
+                    s_windowHwnd = static_cast<xe::ui::Win32Window*>(self->window.get())->hwnd();
                 // On the chosen display (dwg3.ini monitor): centred there, so
                 // fullscreen (which uses the window's display) goes there too.
                 int mx, my, mw, mh;
@@ -1162,18 +1165,18 @@ namespace
             st.ItemInnerSpacing = ImVec2(6, 4);
             st.WindowTitleAlign = ImVec2(0.0f, 0.5f);
             ImVec4* c = st.Colors;
-            // The game's menus: charcoal panels, silver frames, the red of the chosen item.
+            // Navy panels, silver-blue frames, the red of the game's chosen item (as launcher/theme.h).
             auto rgb = [](int r, int g, int b, float a = 1.0f) { return ImVec4(r / 255.0f, g / 255.0f, b / 255.0f, a); };
-            const ImVec4 bg = rgb(30, 33, 38, 0.98f), panel = rgb(46, 50, 56), panelHi = rgb(128, 30, 52),
+            const ImVec4 bg = rgb(12, 22, 54, 0.98f), panel = rgb(24, 40, 84), panelHi = rgb(128, 30, 52),
                          accent = rgb(228, 38, 76), accentHi = rgb(255, 112, 140), text = rgb(244, 246, 248),
-                         dim = rgb(170, 176, 184),   // as launcher/theme.h
+                         dim = rgb(168, 186, 220),   // as launcher/theme.h
                          deep = rgb(150, 20, 50);    // dark red: light text stays readable on it
             c[ImGuiCol_Text] = text;
             c[ImGuiCol_TextDisabled] = dim;
             c[ImGuiCol_WindowBg] = bg;
             c[ImGuiCol_ChildBg] = ImVec4(0, 0, 0, 0);
-            c[ImGuiCol_PopupBg] = rgb(36, 39, 45, 0.98f);
-            c[ImGuiCol_Border] = rgb(200, 204, 210, 0.85f);
+            c[ImGuiCol_PopupBg] = rgb(14, 26, 62, 0.98f);
+            c[ImGuiCol_Border] = rgb(150, 184, 244, 0.85f);
             c[ImGuiCol_FrameBg] = panel;
             c[ImGuiCol_FrameBgHovered] = panelHi;
             c[ImGuiCol_FrameBgActive] = panelHi;
@@ -1189,7 +1192,7 @@ namespace
             c[ImGuiCol_Header] = panel;
             c[ImGuiCol_HeaderHovered] = panelHi;
             c[ImGuiCol_HeaderActive] = deep;
-            c[ImGuiCol_Separator] = rgb(84, 88, 96);
+            c[ImGuiCol_Separator] = rgb(60, 92, 160);
             c[ImGuiCol_Tab] = ImVec4(0, 0, 0, 0);
             c[ImGuiCol_TabHovered] = panelHi;
             c[ImGuiCol_TabActive] = deep;
@@ -1212,8 +1215,69 @@ namespace
         static constexpr ImU32 kTeal = IM_COL32(228, 38, 76, 255), kTealLit = IM_COL32(255, 112, 140, 255),
                                kWhite = IM_COL32(244, 246, 248, 255), kGrey = IM_COL32(186, 190, 196, 255),
                                kInk = IM_COL32(36, 38, 44, 255), kInkSoft = IM_COL32(58, 62, 70, 255),
-                               kSilverHi = IM_COL32(236, 238, 240, 255), kSilverLo = IM_COL32(170, 175, 182, 255),
-                               kPanel = IM_COL32(30, 33, 38, 255), kPanelHi = IM_COL32(48, 52, 58, 255);
+                               kSilverHi = IM_COL32(240, 244, 250, 255), kSilverLo = IM_COL32(172, 184, 204, 255),
+                               kPanel = IM_COL32(10, 17, 38, 255), kPanelHi = IM_COL32(26, 44, 88, 255),
+                               // The Gundam's own colours, and the gold of the game's pilot names and stat bars.
+                               kBlue = IM_COL32(36, 92, 200, 255), kNavy = IM_COL32(12, 22, 54, 255),
+                               kGold = IM_COL32(255, 208, 64, 255), kGreen = IM_COL32(70, 226, 132, 255);
+        // Each section has a colour of its own (as the launcher's, launcher/menu_ui.h).
+        static inline ImU32 s_accent = IM_COL32(58, 134, 255, 255);   // the open section's
+        static ImU32 Accent(const char* section)
+        {
+            static const std::pair<const char*, ImU32> kColours[] = {
+                { "General", IM_COL32(58, 134, 255, 255) },     { "Display", IM_COL32(28, 200, 220, 255) },
+                { "Graphics", IM_COL32(170, 100, 255, 255) },   { "Performance", IM_COL32(255, 150, 36, 255) },
+                { "Controls", IM_COL32(62, 210, 116, 255) },    { "Cheats", IM_COL32(255, 74, 110, 255) },
+                { "Achievements", IM_COL32(255, 208, 64, 255) },
+            };
+            for (auto& [name, colour] : kColours)
+                if (!std::strcmp(section, name))
+                    return colour;
+            return kColours[0].second;
+        }
+        // A slanted stripe, leaning as the heading's band does.
+        static void Slash(ImDrawList* dl, float x, float y, float w, float h, float lean, ImU32 col)
+        {
+            ImVec2 p[4] = { ImVec2(x + lean, y), ImVec2(x + lean + w, y), ImVec2(x + w, y + h), ImVec2(x, y + h) };
+            dl->AddConvexPolyFilled(p, 4, col);
+        }
+        // Warning stripes, as on a hangar's floor.
+        static void Hazard(ImDrawList* dl, ImVec2 lo, ImVec2 hi)
+        {
+            float h = hi.y - lo.y;
+            dl->PushClipRect(lo, hi, true);
+            dl->AddRectFilled(lo, hi, IM_COL32(24, 24, 28, 255));
+            for (float x = lo.x - h; x < hi.x + h; x += h * 2.4f)
+                Slash(dl, x, lo.y, h * 1.2f, h, h, kGold);
+            dl->PopClipRect();
+        }
+        // The game's stat bar: a slanted trough, filled from yellow to orange.
+        static void Gauge(ImDrawList* dl, float x0, float x1, float y, float h, float full, bool lit)
+        {
+            const float lean = h * 0.9f, w = x1 - x0, top = y - h * 0.5f;
+            Slash(dl, x0 - lean * 0.5f, top, w, h, lean, IM_COL32(0, 0, 0, 160));
+            if (full > 0.001f)
+            {
+                int v0 = dl->VtxBuffer.Size;
+                Slash(dl, x0 - lean * 0.5f, top, w * full, h, lean, IM_COL32_WHITE);
+                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, ImVec2(x0, y), ImVec2(x1, y),
+                                                              IM_COL32(255, 236, 120, 255), IM_COL32(255, 112, 24, 255));
+                dl->AddLine(ImVec2(x0 + lean * 0.4f, top + h * 0.24f), ImVec2(x0 + w * full + lean * 0.2f, top + h * 0.24f),
+                            IM_COL32(255, 255, 255, 140), std::max(1.0f, h * 0.16f));
+            }
+            for (int i = 1; i < 10; i++)
+                dl->AddLine(ImVec2(x0 + w * i / 10 + lean * 0.5f, top), ImVec2(x0 + w * i / 10 - lean * 0.5f, top + h), IM_COL32(0, 0, 0, 70), 1);
+            ImVec2 p[4] = { ImVec2(x0 + lean * 0.5f, top), ImVec2(x1 + lean * 0.5f, top), ImVec2(x1 - lean * 0.5f, top + h), ImVec2(x0 - lean * 0.5f, top + h) };
+            dl->AddPolyline(p, 4, lit ? IM_COL32(255, 214, 224, 230) : IM_COL32(96, 122, 176, 230), ImDrawFlags_Closed, std::max(1.0f, h * 0.08f));
+        }
+        // A lamp before On / Off, as on a cockpit's panel.
+        static void Lamp(ImDrawList* dl, ImVec2 c, float r, bool on)
+        {
+            for (int i = 3; on && i > 0; i--)
+                dl->AddCircleFilled(c, r * (1 + i * 0.5f), Fade(kGreen, 0.14f), 32);
+            dl->AddCircleFilled(c, r, on ? kGreen : IM_COL32(40, 52, 84, 255), 32);
+            dl->AddCircle(c, r, on ? IM_COL32(220, 255, 232, 255) : IM_COL32(100, 118, 160, 255), 32, std::max(1.0f, r * 0.24f));
+        }
         static ImU32 Fade(ImU32 c, float a)
         {
             return (c & ~IM_COL32_A_MASK) | (ImU32(((c >> IM_COL32_A_SHIFT) & 0xFF) * std::clamp(a, 0.0f, 1.0f)) << IM_COL32_A_SHIFT);
@@ -1267,6 +1331,7 @@ namespace
             ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, ImVec2(lo.x, lo.y), ImVec2(lo.x, hi.y),
                                                           Fade(IM_COL32(255, 96, 128, 255), a), Fade(IM_COL32(196, 18, 58, 255), a));
             dl->AddLine(ImVec2(lo.x + tip, lo.y + 1), ImVec2(hi.x, lo.y + 1), Fade(IM_COL32(255, 200, 212, 255), a), 1.5f);
+            Slash(dl, hi.x - tip * 0.6f - h * 0.22f, lo.y, h * 0.22f, h, tip * 0.6f, Fade(kGold, a));   // a gold tip
         }
         // The thin rule under an item: along, a short step down, then on.
         static void Kinked(ImDrawList* dl, float x0, float x1, float y, float em, ImU32 col)
@@ -1291,9 +1356,9 @@ namespace
                             ImVec2(lo.x + t, hi.y) };
             int v0 = dl->VtxBuffer.Size;
             dl->AddConvexPolyFilled(p, 6, IM_COL32_WHITE);
-            ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, hi.y), IM_COL32(74, 78, 86, 250),
-                                                          IM_COL32(34, 36, 42, 250));
-            dl->AddPolyline(p, 6, IM_COL32(150, 156, 164, 255), ImDrawFlags_Closed, std::max(1.0f, h / 22.0f));
+            ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, hi.y), IM_COL32(44, 78, 156, 250),
+                                                          IM_COL32(12, 24, 62, 250));
+            dl->AddPolyline(p, 6, IM_COL32(150, 184, 244, 255), ImDrawFlags_Closed, std::max(1.0f, h / 22.0f));
         }
         static ImFont* TitleFont() { return s_fontTitle ? s_fontTitle : ImGui::GetFont(); }
         static std::string Upper(const char* text)
@@ -1383,9 +1448,9 @@ namespace
             if (s_rowLit)   // the game's red blade, as on its menus
                 Blade(dl, ImVec2(lo.x + em * 0.2f, lo.y + h * 0.12f), ImVec2(hi.x - em * 0.2f, hi.y - h * 0.12f));
             else
-                Kinked(dl, lo.x + em * 0.4f, hi.x, hi.y - u, em, IM_COL32(120, 126, 134, 150));
+                Kinked(dl, lo.x + em * 0.4f, hi.x, hi.y - u, em, Fade(s_accent, 0.5f));
             float size = em * 1.0f;
-            GameText(dl, size, ImVec2(lo.x + em * 1.3f, lo.y + (h - size * 1.3f) * 0.5f), s_rowLit ? IM_COL32_WHITE : kGrey, label,
+            GameText(dl, size, ImVec2(lo.x + em * 1.3f, lo.y + (h - size * 1.3f) * 0.5f), s_rowLit ? IM_COL32_WHITE : IM_COL32(214, 226, 246, 255), label,
                      s_rowLit ? IM_COL32(110, 10, 34, 255) : 0);
             s_valueX = split + em * 0.4f;
             s_valueW = hi.x - s_valueX - em * 0.2f;
@@ -1433,7 +1498,8 @@ namespace
             }
         }
         static int RowStep() { return s_rowFocus == s_rowId ? s_rowStep : 0; }
-        static void RowValue(const char* text, bool dimmed = false)
+        // lamp: -1 none, 0 off, 1 on.
+        static void RowValue(const char* text, bool dimmed = false, int lamp = -1)
         {
             float em = ImGui::GetFontSize();
             float y = s_rowAt.y - em * 1.9f + em * 0.42f, arrow = em * 1.4f;
@@ -1442,11 +1508,14 @@ namespace
             ImVec2 lo(s_valueX + arrow, y - em * 0.4f), hi(s_valueX + s_valueW - arrow, y + em * 1.5f);
             dl->PushClipRect(lo, hi, true);
             dl->AddText(ImVec2(lo.x + std::max(0.0f, (room - w) * 0.5f), y),
-                        dimmed ? (s_rowLit ? IM_COL32(255, 210, 220, 255) : IM_COL32(140, 146, 152, 255)) : IM_COL32_WHITE, text);
+                        dimmed ? (s_rowLit ? IM_COL32(255, 210, 220, 255) : IM_COL32(126, 142, 176, 255))
+                               : s_rowLit ? IM_COL32_WHITE : lamp == 1 ? kGreen : kGold, text);
+            if (lamp >= 0)
+                Lamp(dl, ImVec2(lo.x + (room - w) * 0.5f - em * 0.85f, y + em * 0.55f), em * 0.24f, lamp == 1);
             dl->PopClipRect();
-            ImU32 col = s_rowLit ? IM_COL32_WHITE : IM_COL32(150, 156, 164, 140);
+            ImU32 col = s_rowLit ? IM_COL32_WHITE : s_accent;
             Chevrons(dl, ImVec2(s_valueX + arrow * 0.5f, y + em * 0.55f), em * 0.38f, -1, col);
-            Chevrons(dl, ImVec2(s_valueX + s_valueW - arrow * 0.5f, y + em * 0.55f), em * 0.38f, 1, col);
+            Chevrons(dl, ImVec2(s_valueX + s_valueW - arrow * 0.5f - em * 0.5f, y + em * 0.55f), em * 0.38f, 1, col);
         }
 
         static bool RowCheck(const char* label, bool* v, const char* help = nullptr)
@@ -1458,7 +1527,7 @@ namespace
             changed |= RowStep() != 0;
             if (changed)
                 *v = !*v;
-            RowValue(*v ? "On" : "Off", !*v);
+            RowValue(*v ? "On" : "Off", !*v, *v ? 1 : 0);
             ImGui::PopID();
             return changed;
         }
@@ -1537,14 +1606,13 @@ namespace
             float x0 = a.x + 2 + grab * 0.5f, x1 = b.x - 2 - grab * 0.5f, y = (a.y + b.y) * 0.5f;
             float x = x0 + (x1 - x0) * float(*v - lo) / float(hi - lo), u = std::max(1.0f, em / 16.0f);
             ImDrawList* dl = ImGui::GetWindowDrawList();
-            dl->AddLine(ImVec2(x0, y), ImVec2(x1, y), IM_COL32(0, 0, 0, 160), 5 * u);
-            dl->AddLine(ImVec2(x0, y), ImVec2(x1, y), IM_COL32(150, 156, 164, 120), 2 * u);
-            dl->AddLine(ImVec2(x0, y), ImVec2(x, y), s_rowLit ? IM_COL32_WHITE : kTeal, 3 * u);
-            Node(dl, ImVec2(x, y), em * (s_rowLit ? 0.34f : 0.28f), s_rowLit);
+            (void)u;
+            Gauge(dl, x0, x1, y, em * 0.62f, (x - x0) / (x1 - x0), s_rowLit);
+            Node(dl, ImVec2(x, y), em * (s_rowLit ? 0.42f : 0.36f), s_rowLit);
             char text[32];
             std::snprintf(text, sizeof(text), format, *v);
             float tw = ImGui::CalcTextSize(text).x;
-            dl->AddText(ImVec2(s_valueX + s_valueW - em * 0.3f - tw, y - em * 0.5f), s_rowLit ? IM_COL32_WHITE : kWhite, text);
+            dl->AddText(ImVec2(s_valueX + s_valueW - em * 0.95f - tw, y - em * 0.5f), s_rowLit ? IM_COL32_WHITE : kGold, text);
             return changed;
         }
 
@@ -1566,10 +1634,10 @@ namespace
                                                               IM_COL32(196, 18, 58, 255));
             else
                 ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, hi.y), kSilverHi, kSilverLo);
-            ImU32 edge = quit ? IM_COL32(176, 24, 52, 255) : hot ? IM_COL32(255, 190, 204, 255) : IM_COL32(110, 116, 124, 255);
+            ImU32 edge = quit ? IM_COL32(176, 24, 52, 255) : hot ? kGold : kBlue;
             dl->AddPolyline(p, 4, edge, ImDrawFlags_Closed, std::max(1.0f, em / (quit ? 9.0f : 14.0f)));
             GameText(dl, size, ImVec2(lo.x + (sz.x - tw) * 0.5f, lo.y + (h - size * 1.3f) * 0.5f),
-                     hot ? IM_COL32_WHITE : quit ? IM_COL32(150, 18, 44, 255) : kInk, label, hot ? IM_COL32(110, 10, 34, 255) : 0);
+                     hot ? IM_COL32_WHITE : quit ? IM_COL32(150, 18, 44, 255) : kNavy, label, hot ? IM_COL32(110, 10, 34, 255) : 0);
             return pressed;
         }
         static bool RowButton(const char* label, const char* button, const char* help = nullptr)
@@ -2459,51 +2527,68 @@ namespace
             {
                 int v0 = dl->VtxBuffer.Size;
                 dl->AddRectFilled(wp, we, IM_COL32_WHITE);
-                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, wp, ImVec2(wp.x, we.y), IM_COL32(236, 238, 240, 250),
-                                                              IM_COL32(150, 155, 162, 250));
+                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, wp, ImVec2(wp.x, we.y), IM_COL32(242, 246, 252, 250),
+                                                              IM_COL32(142, 162, 200, 250));
                 dl->PushClipRect(wp, we, true);
                 for (int i = 0; i < 5; i++)   // soft light streaks across it
                 {
                     float x = wp.x + size.x * (0.15f + i * 0.21f);
                     ImVec2 q[4] = { ImVec2(x, wp.y), ImVec2(x + em * 3, wp.y), ImVec2(x - em * 6, we.y), ImVec2(x - em * 9, we.y) };
-                    dl->AddConvexPolyFilled(q, 4, IM_COL32(255, 255, 255, 16));
+                    dl->AddConvexPolyFilled(q, 4, IM_COL32(255, 255, 255, 38));
                 }
                 float r = em * 2.6f;
                 for (int row = 0; row < 9; row++)
                     for (int col = 0; col < 12; col++)
                     {
                         ImVec2 c(we.x - em * 34 + col * r * 1.5f, wp.y + em * 4 + row * r * 1.732f + (col & 1) * r * 0.866f);
-                        Hexagon(dl, c, r * 0.9f, IM_COL32(255, 255, 255, 40), 1.5f * u);
-                        Hexagon(dl, ImVec2(c.x + u, c.y + u), r * 0.9f, IM_COL32(80, 86, 94, 26), u);
+                        Hexagon(dl, c, r * 0.9f, IM_COL32(255, 255, 255, 56), 1.5f * u);
+                        Hexagon(dl, ImVec2(c.x + u, c.y + u), r * 0.9f, IM_COL32(30, 70, 160, 30), u);
                     }
                 dl->PopClipRect();
-                dl->AddRect(wp, we, IM_COL32(84, 90, 98, 255), 0, 0, 2 * u);
+                Hazard(dl, ImVec2(wp.x, we.y - em * 0.4f), we);
+                dl->AddRect(wp, we, kNavy, 0, 0, 2 * u);
+                s_accent = Accent(sections[s_tabCurrent].name);
             }
             // ---- Heading: the section's name on a dark slanted band (the game's "Briefing") ----
             {
                 float y1 = wp.y + headH * 0.84f, slant = (y1 - wp.y) * 0.45f;
                 ImVec2 band[4] = { wp, ImVec2(wp.x + bandW, wp.y), ImVec2(wp.x + bandW - slant, y1), ImVec2(wp.x, y1) };
+                // Blue, and beside it stripes in white, red and gold.
+                {
+                    float at = wp.x + bandW - slant;
+                    const std::pair<float, ImU32> stripes[] = { { 0.3f, IM_COL32_WHITE }, { 0.85f, kTeal }, { 0.2f, IM_COL32_WHITE }, { 0.4f, kGold } };
+                    for (auto& [wide, colour] : stripes)
+                    {
+                        Slash(dl, at, wp.y, wide * em, y1 - wp.y, slant, colour);
+                        at += wide * em;
+                    }
+                }
                 int v0 = dl->VtxBuffer.Size;
                 dl->AddConvexPolyFilled(band, 4, IM_COL32_WHITE);
-                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, wp, ImVec2(wp.x, y1), IM_COL32(84, 88, 96, 255),
-                                                              IM_COL32(26, 28, 32, 255));
-                dl->AddLine(ImVec2(wp.x, y1 + 2 * u), ImVec2(wp.x + bandW - slant, y1 + 2 * u), kSilverHi, 2 * u);
-                dl->AddLine(ImVec2(wp.x + bandW - slant + em * 0.5f, y1 + 2 * u), ImVec2(we.x - em * 0.6f, y1 + 2 * u),
-                            IM_COL32(110, 116, 124, 170), u);
-                Spaced(dl, TitleFont(), em * 0.6f, ImVec2(wp.x + em * 1.3f, wp.y + em * 0.3f), IM_COL32(196, 200, 206, 255),
+                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, wp, ImVec2(wp.x, y1), IM_COL32(48, 112, 224, 255),
+                                                              IM_COL32(12, 30, 84, 255));
+                dl->PushClipRect(wp, ImVec2(wp.x + bandW - slant - em * 0.2f, y1), true);
+                for (int col = 0; col < 8; col++)   // lighter hexagons inside the band
+                    for (int row = 0; row < 3; row++)
+                        Hexagon(dl, ImVec2(wp.x + bandW * 0.45f + col * em * 1.65f, wp.y + em * 0.2f + row * em * 1.9f + (col & 1) * em * 0.95f), em,
+                                IM_COL32(170, 206, 255, 16 + col * 8), u);
+                dl->PopClipRect();
+                dl->AddRectFilled(ImVec2(wp.x, y1), ImVec2(wp.x + bandW - slant, y1 + em * 0.2f), s_accent);
+                dl->AddRectFilled(ImVec2(wp.x + bandW - slant + em * 2.2f, y1), ImVec2(we.x - em * 0.6f, y1 + em * 0.12f), Fade(kBlue, 0.75f));
+                Spaced(dl, TitleFont(), em * 0.6f, ImVec2(wp.x + em * 1.3f, wp.y + em * 0.3f), kGold,
                        "DW GUNDAM 3 RECOMPILED", em * 0.12f);
                 GameText(dl, em * 2.3f, ImVec2(wp.x + em * 1.2f, wp.y + em * 0.95f), IM_COL32_WHITE, sections[s_tabCurrent].name,
-                         IM_COL32(16, 18, 22, 255));
+                         IM_COL32(6, 14, 44, 255), IM_COL32(120, 180, 255, 255));
                 // The version and the close cross under the help pill, where the game shows the time remaining.
                 float vs = em * 0.95f, vw = Measure(GameFont(), vs, DWG3_VERSION).x, close = em * 1.5f, vy = wp.y + em * 2.3f;
-                GameText(dl, vs, ImVec2(we.x - close - em * 1.1f - vw, vy), kInk, DWG3_VERSION);
+                GameText(dl, vs, ImVec2(we.x - close - em * 1.1f - vw, vy), kNavy, DWG3_VERSION);
                 ImVec2 cl(we.x - close - em * 0.6f, vy - em * 0.15f);
                 ImGui::SetCursorScreenPos(cl);
                 ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
                 if (ImGui::InvisibleButton("##close", ImVec2(close, close)))
                     open = false;
                 ImGui::PopItemFlag();
-                ImU32 col = ImGui::IsItemHovered() ? kTeal : kInk;
+                ImU32 col = ImGui::IsItemHovered() ? kTeal : kNavy;
                 ImVec2 x(cl.x + close * 0.5f, cl.y + close * 0.5f);
                 float d = em * 0.32f;
                 dl->AddLine(ImVec2(x.x - d, x.y - d), ImVec2(x.x + d, x.y + d), col, 2.5f * u);
@@ -2556,13 +2641,14 @@ namespace
                 {
                     if (hot)
                         Blade(dl, ImVec2(wp.x + em * 0.3f, top), ImVec2(listR, bottom), 0.35f);
-                    Kinked(dl, wp.x, listR - em * 0.4f, bottom, em, IM_COL32(84, 90, 98, 200));
+                    Kinked(dl, wp.x, listR - em * 0.4f, bottom, em, Fade(kBlue, 0.75f));
+                    const ImU32 own = Accent(sections[i].name);   // its colour, on two slanted chips
+                    Slash(dl, wp.x + em * 0.6f, y - em * 0.48f, em * 0.45f, em * 0.96f, em * 0.4f, own);
+                    Slash(dl, wp.x + em * 1.2f, y - em * 0.48f, em * 0.17f, em * 0.96f, em * 0.4f, Fade(own, 0.6f));
                 }
                 float ts = em * 1.3f;
-                GameText(dl, ts, ImVec2(wp.x + em * 1.7f, y - ts * 0.68f), on || hot ? IM_COL32_WHITE : IM_COL32(244, 246, 248, 255),
-                         sections[i].name, on || hot ? IM_COL32(110, 10, 34, 255) : IM_COL32(34, 36, 42, 255), on ? kTeal : 0);
-                if (focus && !on)
-                    Chevrons(dl, ImVec2(wp.x + em * 0.9f, y), em * 0.3f, 1, IM_COL32_WHITE);
+                GameText(dl, ts, ImVec2(wp.x + em * (on ? 1.7f : 2.2f), y - ts * 0.68f), on || hot ? IM_COL32_WHITE : IM_COL32(244, 246, 248, 255),
+                         sections[i].name, on || hot ? IM_COL32(110, 10, 34, 255) : kNavy, on ? kTeal : 0);
             }
 
 
@@ -2578,11 +2664,26 @@ namespace
                 ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, hi.y), kPanelHi, kPanel);
                 dl->PushClipRect(lo, hi, true);
                 for (float gx = lo.x + em * 1.2f; gx < hi.x; gx += em * 1.2f)
-                    dl->AddLine(ImVec2(gx, lo.y), ImVec2(gx, hi.y), IM_COL32(255, 255, 255, 7), u);
+                    dl->AddLine(ImVec2(gx, lo.y), ImVec2(gx, hi.y), IM_COL32(120, 170, 255, 18), u);
                 for (float gy = lo.y + em * 1.2f; gy < hi.y; gy += em * 1.2f)
-                    dl->AddLine(ImVec2(lo.x, gy), ImVec2(hi.x, gy), IM_COL32(255, 255, 255, 7), u);
+                    dl->AddLine(ImVec2(lo.x, gy), ImVec2(hi.x, gy), IM_COL32(120, 170, 255, 18), u);
                 dl->PopClipRect();
                 dl->AddRect(lo, hi, IM_COL32(0, 0, 0, 220), 0, 0, u);
+                // In the section's colour: a bar down its left, a glow at its top, brackets at its corners.
+                v0 = dl->VtxBuffer.Size;
+                dl->AddRectFilled(lo, ImVec2(hi.x, lo.y + em * 2.5f), IM_COL32_WHITE);
+                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, lo.y + em * 2.5f), Fade(s_accent, 0.22f),
+                                                              Fade(s_accent, 0.0f));
+                dl->AddRectFilled(lo, ImVec2(lo.x + em * 0.22f, hi.y), s_accent);
+                const float s = em * 1.5f, t = em * 0.22f;
+                for (int cx : { 0, 1 })
+                    for (int cy : { 0, 1 })
+                    {
+                        const ImVec2 c(cx ? hi.x + f : lo.x - f, cy ? hi.y + f : lo.y - f);
+                        const float dx = cx ? -s : s, dy = cy ? -s : s;
+                        dl->AddRectFilled(ImVec2(std::min(c.x, c.x + dx), c.y - t * 0.5f), ImVec2(std::max(c.x, c.x + dx), c.y + t * 0.5f), s_accent);
+                        dl->AddRectFilled(ImVec2(c.x - t * 0.5f, std::min(c.y, c.y + dy)), ImVec2(c.x + t * 0.5f, std::max(c.y, c.y + dy)), s_accent);
+                    }
             }
             ImGui::SetCursorScreenPos(ImVec2(panelX, panelTop));
             ImGui::PushID(s_tabCurrent);   // each section keeps its own scroll position
@@ -2656,7 +2757,7 @@ namespace
                     dl->AddText(font, ks, ImVec2(c.x - w * 0.5f, y - ks * 0.54f), IM_COL32_WHITE, text);
                     x -= hw * 2 + em * 0.25f;
                 };
-                const ImU32 keyGrey = IM_COL32(110, 116, 124, 255);
+                const ImU32 keyGrey = IM_COL32(86, 122, 196, 255);
                 if (pad)
                 {
                     words("Back");
@@ -3705,6 +3806,59 @@ namespace dwg3::renderer
             dwg3::photo::SetToast("Couldn't capture the screenshot");
         s_screenshotRunning = false;
     }
+
+    // A test (DWG3_AUTOPRESS SHOT): the window as it shows, menus included, at half size
+    // to screenshots\window_<n>.png.
+    void WindowPictureThread(void*)
+    {
+#ifdef _WIN32
+        static int s_count = 0;
+        HWND hwnd = s_windowHwnd;
+        RECT rc{};
+        if (!hwnd || !GetClientRect(hwnd, &rc) || rc.right < 2 || rc.bottom < 2)
+            return;
+        const int w = rc.right, h = rc.bottom;
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = w;
+        bi.bmiHeader.biHeight = -h;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        HDC screen = GetDC(hwnd), mem = CreateCompatibleDC(screen);
+        HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        HGDIOBJ old = SelectObject(mem, bmp);
+        bool ok = PrintWindow(hwnd, mem, 1 | 2) && bits;   // PW_CLIENTONLY | PW_RENDERFULLCONTENT
+        GdiFlush();
+        if (ok)
+        {
+            const uint8_t* p = static_cast<const uint8_t*>(bits);
+            const int step = w > 1600 ? 2 : 1, ow = w / step, oh = h / step;
+            std::vector<uint8_t> rgb(size_t(ow) * oh * 3);
+            for (int y = 0; y < oh; y++)
+                for (int x = 0; x < ow; x++)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int sum = 0;
+                        for (int j = 0; j < step; j++)
+                            for (int i = 0; i < step; i++)
+                                sum += p[(size_t(y * step + j) * w + x * step + i) * 4 + (2 - c)];
+                        rgb[(size_t(y) * ow + x) * 3 + c] = uint8_t(sum / (step * step));
+                    }
+            std::error_code ec;
+            std::filesystem::create_directories("screenshots", ec);
+            const std::string path = "screenshots/window_" + std::to_string(++s_count) + ".png";
+            ok = stbi_write_png(path.c_str(), ow, oh, 3, rgb.data(), ow * 3) != 0;
+            dwg3::renderer_host::Log(((ok ? "Window picture: " : "Window picture failed: ") + path).c_str());
+        }
+        SelectObject(mem, old);
+        DeleteObject(bmp);
+        DeleteDC(mem);
+        ReleaseDC(hwnd, screen);
+#endif
+    }
+
+    void SaveWindowPicture() { dwg3::renderer_host::StartThread(WindowPictureThread, nullptr, "Window picture"); }
 
     void SaveScreenshot()
     {

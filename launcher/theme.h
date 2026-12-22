@@ -24,12 +24,12 @@
 
 namespace dwg3::theme
 {
-    constexpr COLORREF kBg = RGB(30, 33, 38);           // the game's dark data panel
-    constexpr COLORREF kPanel = RGB(46, 50, 56);       // a section's panel
-    constexpr COLORREF kEdge = RGB(120, 126, 134);     // borders, slider track (silver)
+    constexpr COLORREF kBg = RGB(12, 22, 54);           // the menus' navy
+    constexpr COLORREF kPanel = RGB(24, 40, 84);       // a section's panel
+    constexpr COLORREF kEdge = RGB(96, 130, 200);     // borders, slider track
     constexpr COLORREF kHover = RGB(96, 30, 48);
     constexpr COLORREF kText = RGB(244, 246, 248);
-    constexpr COLORREF kDim = RGB(170, 176, 184);
+    constexpr COLORREF kDim = RGB(168, 186, 220);
     constexpr COLORREF kDisabled = RGB(104, 110, 112);
     constexpr COLORREF kLava = RGB(228, 38, 76);       // the game's menu red (the accent)
     constexpr COLORREF kLavaHot = RGB(255, 112, 140);  // lit red, highlights
