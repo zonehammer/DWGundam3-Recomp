@@ -59,6 +59,14 @@ tracking always off, plain button names in keybinds.h until the game's actions a
   at 0x8253xxxx-0x825Cxxxx).
 - Fallthrough fix: 16 functions fall through into the next one (listed in the recompile log).
 
+## Runtime notes
+
+- Two updates in one drawn frame (30 / 40 FPS, dwg3_fps.cpp) must wait for the animation worker
+  (sub_82121D90): sub_8216EE90 refuses a scene whose +116 isn't 0, and the game doesn't check.
+  Test switches: `DWG3_SLOW_ANIM=<ms>`, `DWG3_NO_ANIM_WAIT=1`.
+- Mission maps: LINKDATA.BNS entries 4052-4068 (G1TG, one 512x512 DXT5 each, untiled). Redrawn by
+  dwg3_hdmap.h / .cpp; the icons are on the 512x256 8888 sheet with hash 55DBEF97FB686BA7.
+
 ## Pictures
 
 - `launcher/game.ico` (game, launcher and Setup), `launcher/launcher_banner.png` (launcher background)

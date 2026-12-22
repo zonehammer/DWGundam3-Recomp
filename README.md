@@ -25,6 +25,13 @@
 
 ## Screenshots
 
+**Gameplay**
+
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/sp-attack.jpg" alt="An SP attack"> | <img src="docs/screenshots/sword.jpg" alt="A beam saber attack in a corridor"> |
+| <img src="docs/screenshots/barricade.jpg" alt="In front of a beam barricade"> | <img src="docs/screenshots/mission.jpg" alt="The start of a mission"> |
+
 **Launcher**
 
 | | |
@@ -37,7 +44,7 @@
 | | |
 |:---:|:---:|
 | <img src="docs/screenshots/f1-graphics.jpg" alt="F1 menu, Graphics page, over a mission"> | <img src="docs/screenshots/f1-display.jpg" alt="F1 menu, Display page, over a mission"> |
-| <img src="docs/screenshots/f1-controls.jpg" alt="F1 menu, Controls page, over a mission"> | <img src="docs/screenshots/mission.jpg" alt="The start of a mission"> |
+| <img src="docs/screenshots/f1-controls.jpg" alt="F1 menu, Controls page, over a mission"> | <img src="docs/screenshots/f1-cheats.jpg" alt="F1 menu, Cheats page, over a mission"> |
 
 ## Features
 
@@ -46,6 +53,7 @@
 | **Frame rate** | 60 (the game's own), 40 or 30, in missions and menus, always at the right game speed |
 | **Resolution** | 720p, 1440p or 4K |
 | **Field of view** | 50 to 110 degrees, changes straight away |
+| **HD map** | Every mission's map redrawn in high resolution, and its icons sharper at 1440p and 4K |
 | **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
 | **Controls** | Controllers, or keyboard and mouse with your own key bindings |
 | **Button prompts** | Xbox, PlayStation or keyboard / mouse, picked automatically or by you |
@@ -67,6 +75,9 @@ and no frame rate above 60.
 
 - **Fixed a crash in missions at 30 or 40 FPS** (it could also happen at 60 after a slow frame): the
   game now waits for its animation thread before it runs a second step in one frame.
+- **HD map:** the mission map had jagged edges at any resolution. All 17 missions' maps are now redrawn
+  smoothly as they load, in the corner of the screen and on the Briefing screen, and the icons on them
+  are sharper at 1440p and 4K. On by default; **HD map** in the launcher and the F1 menu (Display) turns it off.
 
 ## Installing (Windows 10/11, 64-bit)
 
