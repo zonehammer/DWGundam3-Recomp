@@ -2040,6 +2040,14 @@ namespace
             }
 #endif
 
+#if GAME_DWG3
+            bool hdMap = dwg3::options::HdMap();
+            if (RowCheck("HD map", &hdMap, "The mission map and its icons redrawn in high resolution."))
+            {
+                dwg3::options::SetHdMap(hdMap);
+                dwg3::renderer::RecheckTextures();
+            }
+#endif
             bool vsync = dwg3::options::Vsync();
             if (RowCheck("V-Sync", &vsync, "No tearing. Turn off for G-Sync / FreeSync. Takes effect at the next start."))
                 dwg3::options::SetVsync(vsync);
@@ -3167,6 +3175,12 @@ namespace dwg3::prompts
                         const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba);
 }
 
+namespace dwg3::hdmap
+{
+    bool Replace(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
+                 const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba);   // dwg3_hdmap.cpp
+}
+
 namespace dwg3::renderer
 {
     bool DecodePng(const std::vector<uint8_t>& png, int& w, int& h, std::vector<uint8_t>& rgba)
@@ -3211,6 +3225,14 @@ namespace dwg3::renderer
                                                std::vector<uint8_t>* rgba) {
                 return dwg3::prompts::ReplaceTexture(format, w, h, tiled, endian, pitch, data, scale, rgba);
             };
+#if GAME_DWG3
+        // The mission map and its icons in high resolution.
+        xe::gpu::dwg3_texture_replace = [](uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian,
+                                           uint32_t pitch, const uint8_t* data, uint32_t& scale,
+                                           std::vector<uint8_t>* rgba) {
+            return dwg3::hdmap::Replace(format, w, h, tiled, endian, pitch, data, scale, rgba);
+        };
+#endif
         if (s_running)
             return true;
         cvars::log_to_stdout = false;

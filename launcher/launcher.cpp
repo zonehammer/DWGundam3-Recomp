@@ -117,7 +117,7 @@ namespace
         kFps = 100, kResolution, kFullscreen, kShowFps,
         kFilter, kSharpness, kAntialiasing,
         kMouseAim, kMouseNative, kSensitivity, kInvertY, kVibration,
-        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kScreenFilter, kFilterStrength, kFov, kAsyncShaders, kShaderPreload, kLanguage,
+        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kFov, kAsyncShaders, kShaderPreload, kLanguage,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
         kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kHelp, kTabFirst,   // the sections, in order
@@ -556,6 +556,9 @@ namespace
         s_ini.Set("achievement_popups", Checked(kPopups));
         s_ini.Set("skip_intro", Checked(kSkipIntro));
         s_ini.Set("anisotropic_filtering", Checked(kAniso));
+#if GAME_DWG3
+        s_ini.Set("hd_map", Checked(kHdMap));
+#endif
         s_ini.Set("save_backups", Checked(kSaveBackups));
         s_ini.Set("async_shaders", Checked(kAsyncShaders));
         s_ini.Set("shader_preload", Checked(kShaderPreload));
@@ -1434,6 +1437,9 @@ namespace
         // As options.h (kGameCameraFov, kMinCameraFov, kMaxCameraFov).
         Slider(kFov, L"Field of view", 50, 110, clampIni("field_of_view", 59, 50, 110), L"\u00B0",
                L"Horizontal, in degrees at 16:9 (wider screens see more at the sides). 59 is the game's own.");
+#if GAME_DWG3
+        Check(kHdMap, L"HD map", ini.Get("hd_map", 1) != 0, L"The mission map and its icons redrawn in high resolution.");
+#endif
         Check(kVsync, L"V-Sync", ini.Get("vsync", 0) != 0, L"No tearing. Turn off for G-Sync / FreeSync.");
 
         AddSection(L"Graphics", L"Anti-aliasing, scaling and the look of the picture.");

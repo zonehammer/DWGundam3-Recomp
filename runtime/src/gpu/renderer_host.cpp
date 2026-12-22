@@ -17,6 +17,11 @@ namespace dwg3::prompts
     void DwTextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled,
                        uint32_t endian, uint32_t pitch);
 }
+namespace dwg3::hdmap
+{
+    void Seen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian,
+              uint32_t pitch);   // dwg3_hdmap.cpp
+}
 namespace dwg3::outfit
 {
     void TextureSeen(uint32_t phys, uint8_t* data, uint32_t format, uint32_t baseSize, uint32_t endian,
@@ -89,6 +94,7 @@ namespace dwg3::renderer_host
 #if GAME_DWG3
         // The button icons in Dynasty Warriors: Gundam 3's interface sheets (matched by content).
         dwg3::prompts::DwTextureSeen(phys, data, format, w, h, tiled, endian, pitch);
+        dwg3::hdmap::Seen(phys, data, format, w, h, tiled, endian, pitch);
 #endif
 #if GAME_WET
         // WET's in-world button prompts and Rubi's textures (matched by content).

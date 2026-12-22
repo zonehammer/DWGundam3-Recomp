@@ -128,6 +128,8 @@ namespace dwg3::options
     bool SkipIntro();
     void SetSkipIntro(bool v);
     // 16x anisotropic filtering for everything the game samples (Xenia's override).
+    bool HdMap();              // Dynasty Warriors: Gundam 3: the mission map and its icons redrawn (dwg3_hdmap.cpp)
+    void SetHdMap(bool v);
     bool AnisotropicFiltering();
     void SetAnisotropicFiltering(bool v);
     // A copy of the saves at each start (main.cpp), the last 10 kept.
