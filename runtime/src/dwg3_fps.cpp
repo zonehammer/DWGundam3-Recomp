@@ -253,7 +253,7 @@ namespace dwg3::options
         const double real = std::chrono::duration<double>(now - last).count();
         last = now;
         const double game = double(s_steps.exchange(0)) * kStep;
-        return real > 0 ? game / real : 0;
+        return real > 0.5 ? game / real : 0;   // (0: nothing to show yet)
     }
 }
 
