@@ -1,4 +1,4 @@
-// Dynasty Warriors: Gundam 3: "Xbox" in the game's text becomes "Device".
+// Dynasty Warriors: Gundam 3: "Xbox" in the game's text becomes "Device", "Xbox LIVE" "Online".
 //
 // The menus' text is in Data\LINKDATA.BNS, plain and uncompressed. The archive
 // starts with { u32 ?, u32 count, u32 alignment (0x800), u32 0 } and then, per
@@ -6,7 +6,7 @@
 // { u16 flags, u16 count, u32 offsets[count] (from the end of that table) }
 // followed by its lines, each { u16 length, the text, a NUL, zeros to 4 bytes },
 // and a short tail (zeros, 0x1a). "Xbox" is in 45 lines across 15 entries (three
-// per language); "Device" is longer, so those entries are rebuilt with new
+// per language); the new words have other lengths, so those entries are rebuilt with new
 // offsets - each still fits in the sectors it has - and the index gives their
 // new size. Nothing on disc changes: the reads of LINKDATA.BNS are patched as
 // they come in (kernel/fs.cpp). The save devices' names ("Xbox 360 Hard Drive" and
@@ -103,6 +103,24 @@ namespace dwg3::text
                     l = "Device";
                     replaced++;
                 }
+            // Xbox LIVE is "Online", with the lines it would read oddly in put another way
+            // (\xAB is the game's a-grave).
+            static const std::pair<const char*, const char*> kOnline[] = {
+                { "Connect to Xbox LIVE and play an online mission", "Go online and play a mission" },
+                { "Conecta a Xbox LIVE y juega", "Conecta online y juega" },
+                { "Se connecter \xAB Xbox LIVE", "Se connecter online" },
+                { "d'utiliser le Xbox LIVE", "d'utiliser le mode online" },
+                { "Mit Xbox LIVE verbinden", "Online verbinden" },
+                { "Connetti a Xbox LIVE.", "Connettiti online." },
+                { "Xbox LIVE", "Online" },
+            };
+            for (auto& l : lines)
+                for (auto& [from, to] : kOnline)
+                    for (size_t at = l.find(from); at != std::string::npos; at = l.find(from, at + std::strlen(to)))
+                    {
+                        l.replace(at, std::strlen(from), to);
+                        replaced++;
+                    }
             for (auto& l : lines)
                 for (size_t at = l.find("Xbox"); at != std::string::npos; at = l.find("Xbox", at + 6))
                 {
@@ -189,7 +207,7 @@ namespace dwg3::text
                 entries++;
                 total += replaced;
             }
-            Log("Text: \"Xbox\" -> \"Device\" in %d places (%d of %zu text entries in LINKDATA.BNS)", total, entries,
+            Log("Text: \"Xbox\" -> \"Device\" / \"Online\" in %d places (%d of %zu text entries in LINKDATA.BNS)", total, entries,
                 sizeof(kEntries) / sizeof(kEntries[0]));
         }
     }
