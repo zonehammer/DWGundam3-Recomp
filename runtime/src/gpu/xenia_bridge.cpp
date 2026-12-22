@@ -1327,7 +1327,7 @@ namespace
             ImVec2 p[5] = { ImVec2(lo.x, mid), ImVec2(lo.x + tip, lo.y), ImVec2(hi.x, lo.y), ImVec2(hi.x - tip * 0.6f, hi.y),
                             ImVec2(lo.x + tip, hi.y) };
             int v0 = dl->VtxBuffer.Size;
-            dl->AddConvexPolyFilled(p, 5, IM_COL32_WHITE);
+            dl->AddConvexPolyFilled(p, 5, Fade(IM_COL32_WHITE, a));   // (the shading keeps this alpha)
             ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, ImVec2(lo.x, lo.y), ImVec2(lo.x, hi.y),
                                                           Fade(IM_COL32(255, 96, 128, 255), a), Fade(IM_COL32(196, 18, 58, 255), a));
             dl->AddLine(ImVec2(lo.x + tip, lo.y + 1), ImVec2(hi.x, lo.y + 1), Fade(IM_COL32(255, 200, 212, 255), a), 1.5f);
@@ -2670,10 +2670,8 @@ namespace
                 dl->PopClipRect();
                 dl->AddRect(lo, hi, IM_COL32(0, 0, 0, 220), 0, 0, u);
                 // In the section's colour: a bar down its left, a glow at its top, brackets at its corners.
-                v0 = dl->VtxBuffer.Size;
-                dl->AddRectFilled(lo, ImVec2(hi.x, lo.y + em * 2.5f), IM_COL32_WHITE);
-                ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, v0, dl->VtxBuffer.Size, lo, ImVec2(lo.x, lo.y + em * 2.5f), Fade(s_accent, 0.22f),
-                                                              Fade(s_accent, 0.0f));
+                const ImU32 glow = Fade(s_accent, 0.22f), none = Fade(s_accent, 0.0f);
+                dl->AddRectFilledMultiColor(lo, ImVec2(hi.x, lo.y + em * 2.5f), glow, glow, none, none);
                 dl->AddRectFilled(lo, ImVec2(lo.x + em * 0.22f, hi.y), s_accent);
                 const float s = em * 1.5f, t = em * 0.22f;
                 for (int cx : { 0, 1 })
@@ -2700,7 +2698,7 @@ namespace
 
             // ---- The help line: in the dark pill at the top right, as on the game's own screens ----
             {
-                ImVec2 lo(wp.x + bandW + em * 0.3f, wp.y + em * 0.55f), hi(we.x - em * 0.6f, wp.y + em * 1.8f);
+                ImVec2 lo(wp.x + bandW + em * 1.7f, wp.y + em * 0.55f), hi(we.x - em * 0.6f, wp.y + em * 1.8f);
                 Pill(dl, lo, hi);
                 const char* hint = s_hint ? s_hint : sections[s_tabCurrent].hint;
                 float ts = em * 0.92f, room = hi.x - lo.x - em * 2.2f;
