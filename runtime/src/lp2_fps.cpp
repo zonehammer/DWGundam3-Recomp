@@ -63,6 +63,6 @@ PPC_FUNC(sub_82B0FFA0)
                  fps, values[1], values[2], values[3], speed, PPC_LOAD_U8(timer + 72));
     }
 }
-#else
+#elif !GAME_DWG3   // (dwg3_fps.cpp has its own)
 namespace dwg3::options { double GameSpeed() { return 0; } }
 #endif

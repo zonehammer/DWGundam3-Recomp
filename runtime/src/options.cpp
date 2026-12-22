@@ -25,12 +25,17 @@ namespace dwg3::options
     namespace
     {
         // F6 cycles through these; 0 = the monitor's refresh rate.
+#if GAME_DWG3
+        constexpr int kRates[] = { 30, 40, 60 };
+#else
         constexpr int kRates[] = { 30, 40, 60, 120, 144, 165, 240, 0 };
+#endif
         constexpr int kMaxFps = 360;
         std::atomic<int> s_monitorHz{ 0 };   // read once, when "match monitor" is first used
         std::atomic<bool> s_vsyncRunning{ false };   // V-Sync as this run started (a change needs a restart)
         std::atomic<float> s_pacedFps{ 0 };   // the frame limiter's target when frames are paced to the display (0: none)
-        std::atomic<int> s_fps{ 30 };
+        std::atomic<int> s_fps{ GAME_DWG3 ? 60 : 30 };
+        std::atomic<bool> s_inMission{ false };
         std::atomic<int> s_fpsOverride{ 0 };   // video mode: temporary 30 FPS (not saved)
         std::atomic<int> s_cutsceneFps{ 1 };   // in-game cutscenes at 30 FPS
         std::atomic<bool> s_inCutscene{ false };
@@ -103,8 +108,7 @@ namespace dwg3::options
         int Valid(int fps)
         {
 #if GAME_DWG3
-            (void)fps;
-            return 60;   // the game's own and only rate: an old 30 / 40 in dwg3.ini becomes 60
+            return fps <= 0 || fps >= 50 ? 60 : fps >= 35 ? 40 : 30;   // 60 is the game's own
 #else
             if (fps == 0)
                 return 0;
@@ -134,9 +138,8 @@ namespace dwg3::options
             renderer::SetVsyncRate(fps > 60 ? uint32_t(fps) : 60u);
 #elif GAME_DWG3
             // Dynasty Warriors: Gundam 3 presents once per guest vblank and moves its world
-            // a fixed 1/60 s per frame, so its frame rate is 60, always: at a 40 Hz vblank
-            // its mission timer ran 41.3 s in 62 (slow motion), and capping the swaps at 40
-            // with the vblank at 60 did the same (34.7 s in 52): the game doesn't catch up.
+            // a fixed 1/60 s per update, so the vblank is 60, always. In a mission 30 and 40
+            // are a wait before each swap, with more updates per frame (dwg3_fps.cpp).
             renderer::SetVsyncRate(60u);
 #elif GAME_DS
             // Fracture presents on every vblank, as fast as it can draw (about
@@ -208,7 +211,7 @@ namespace dwg3::options
     {
         std::fprintf(f, "# Dynasty Warriors: Gundam 3 Recomp options (F1 in game opens the settings overlay)\n");
 #if GAME_DWG3
-        std::fprintf(f, "# fps: 60, the game's own and the only one (its world moves 1/60 s a frame)\n");
+        std::fprintf(f, "# fps: 60 (the game's own), 40 or 30: in missions, always at the right speed; menus and movies run at 60 - F6 cycles in game\n");
 #else
         std::fprintf(f, "# fps: 30 (the game's own) up to 360, or 0 = match the monitor's refresh rate - F6 cycles in game\n");
 #endif
@@ -472,7 +475,7 @@ namespace dwg3::options
         s_scale = 1;
         s_aa = 1;
         s_filter = 2;
-        s_fps = GAME_DWG3 ? 60 : 40;   // Dynasty Warriors: Gundam 3 runs at its own 60 only
+        s_fps = 40;
         s_shaderCache = 1;
         s_asyncShaders = 1;
         s_shaderPreload = 1;
@@ -690,8 +693,7 @@ namespace dwg3::options
             return 30;
         int f = s_fps.load(std::memory_order_relaxed);
 #if GAME_DWG3
-        (void)f;
-        return 60;   // the game's world moves 1/60 s a frame: its 60 is the only right speed
+        return s_inMission.load(std::memory_order_relaxed) ? std::clamp(f, 30, 60) : 60;   // menus, loading, movies: 60
 #else
         return f ? f : MonitorHz();
 #endif
@@ -724,6 +726,11 @@ namespace dwg3::options
         if (s_cutsceneFps.load())
             Log(v ? "Cutscene: 30 FPS until it ends" : "Cutscene over: back to %d FPS", Fps());
     }
+    void SetInMission(bool v)
+    {
+        if (s_inMission.exchange(v) != v && s_fps.load() != 60)
+            ApplyFps();
+    }
     void SetVideoMode(bool v) { s_videoMode = v; Save(); }
     void SetFpsOverride(int fps)
     {
@@ -742,8 +749,6 @@ namespace dwg3::options
     }
     void CycleFps()
     {
-        if (GAME_DWG3)
-            return;   // 60 only
         int cur = s_fps, next = kRates[0];
         for (size_t i = 0; i < sizeof(kRates) / sizeof(kRates[0]); i++)
             if (kRates[i] == cur)

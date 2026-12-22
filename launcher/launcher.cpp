@@ -136,7 +136,7 @@ namespace
 
     // 0 = match the monitor; a rate from dwg3.ini that isn't listed gets its own item.
 #if GAME_DWG3
-    std::vector<int> s_fpsValues = { 60 };   // the game moves its world 1/60 s a frame: 60 only
+    std::vector<int> s_fpsValues = { 30, 40, 60 };   // (runtime/src/dwg3_fps.cpp)
 #else
     std::vector<int> s_fpsValues = { 30, 40, 60, 120, 144, 165, 240, 360, 0 };
 #endif
@@ -1453,14 +1453,15 @@ namespace
         Check(kAniso, L"16x texture filtering", ini.Get("anisotropic_filtering", 1) != 0, L"Sharper floors and walls seen at an angle; costs very little.");
 
         AddSection(L"Performance", L"Frame rate and shader loading.");
-        int fps = ini.Get("fps", 30), fpsIndex = -1;
+        int fps = ini.Get("fps", GAME_DWG3 ? 60 : 30), fpsIndex = -1;
         for (size_t i = 0; i < s_fpsValues.size(); i++)
             if (s_fpsValues[i] == fps)
                 fpsIndex = int(i);
 #if GAME_DWG3
-        fpsIndex = 0;
-        HWND fpsCombo = Combo(kFps, L"Frame rate", { L"60 (the game's own)" }, 0,
-                              L"Fixed at the game's own 60: its world moves 1/60 s every frame.");
+        if (fpsIndex < 0)
+            fpsIndex = 2;
+        HWND fpsCombo = Combo(kFps, L"Frame rate", { L"30", L"40 (handheld)", L"60 (the game's own)" }, 0,
+                              L"In missions; the game keeps its right speed at any of them. Menus run at 60.");
 #else
         HWND fpsCombo = Combo(kFps, L"Frame rate",
                               { L"30 (original)", L"40 (handheld)", L"60", L"120", L"144", L"165", L"240", L"360", L"Match monitor" }, 0,
@@ -1518,8 +1519,7 @@ namespace
 
         dwg3::ui::Make(s_window, Kind::Help, kHelp, L"", dwg3::ui::kHelpX, dwg3::ui::kHelpY, dwg3::ui::kHelpW, dwg3::ui::kHelpH);
         dwg3::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 48, 984, 300, 60,
-                      GAME_DWG3 ? L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, V-Sync on, shaders built before play."
-                                : L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
+                      L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
         dwg3::ui::Make(s_window, Kind::Note, kUpdateText, L"", 384, 976, 1130, 36);
         dwg3::ui::Make(s_window, Kind::Note, kStatus, L"", 384, 1016, 1130, 36);
         dwg3::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1548, 966, 324, 96, L"Saves your settings and starts Dynasty Warriors: Gundam 3.");
@@ -1583,8 +1583,7 @@ namespace
                 SendMessageW(Item(kVsync), BM_SETCHECK, BST_CHECKED, 0);   // even frame pacing on 120 Hz screens
                 s_ini.Set("gpu_wait", 1);
                 SaveSettings();
-                MessageBoxW(s_window, GAME_DWG3 ? L"Handheld settings applied: 720p upscaled with AMD FSR, FXAA, V-Sync on, shaders built before play."
-                                                : L"Handheld settings applied: 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on "
+                MessageBoxW(s_window, L"Handheld settings applied: 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on "
                                                   L"(even frame pacing on 120 Hz screens), shaders built before play.",
                             L"Handheld preset", MB_OK | MB_ICONINFORMATION);
                 return 0;

@@ -2133,15 +2133,17 @@ namespace
                 return;
 #if GAME_DWG3
             {
-                // The game moves its world 1/60 s a frame: 60 is its only right speed.
-                static const char* only[] = { "60 (the game's own)" };
-                int index = 0;
-                RowCombo("Frame rate", &index, only, 1, "Fixed at the game's own 60: its world moves 1/60 s every frame.");
+                // In missions (dwg3_fps.cpp).
+                static const char* names[] = { "30", "40 (handheld)", "60 (the game's own)" };
+                static const int rates[] = { 30, 40, 60 };
+                int now = dwg3::options::ConfiguredFps(), index = now <= 30 ? 0 : now <= 40 ? 1 : 2;
+                if (RowCombo("Frame rate", &index, names, 3, "In missions; the game keeps its right speed at any of them. Menus run at 60."))
+                    dwg3::options::SetFps(rates[index]);
                 if (dwg3::options::UnevenPacing())
                 {
                     char text[120];
-                    std::snprintf(text, sizeof(text), "60 FPS doesn't divide into this %d Hz screen: with V-Sync on it won't be perfectly smooth.",
-                                  dwg3::options::MonitorRefreshRate());
+                    std::snprintf(text, sizeof(text), "%d FPS doesn't divide into this %d Hz screen: with V-Sync on it won't be perfectly smooth.",
+                                  dwg3::options::Fps(), dwg3::options::MonitorRefreshRate());
                     Note(text);
                 }
             }
@@ -2694,8 +2696,7 @@ namespace
             {
                 Brackets();
                 ImGui::TextUnformatted("For handheld PCs (Ryzen Z1 Extreme and similar):");
-                ImGui::TextDisabled(GAME_DWG3 ? "720p upscaled with AMD FSR, FXAA, V-Sync on, shaders built before play."
-                                              : "720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
+                ImGui::TextDisabled("720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
                 ImGui::TextDisabled("The resolution and V-Sync change at the next start.");
                 ImGui::Spacing();
                 if (CutButton("Apply"))
