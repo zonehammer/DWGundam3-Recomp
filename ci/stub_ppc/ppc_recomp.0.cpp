@@ -5,6 +5,8 @@
 extern "C" {
 PPC_FUNC_IMPL(__imp__sub_821289B8) {}
 PPC_FUNC_IMPL(__imp__sub_82150B30) {}
+PPC_FUNC_IMPL(__imp__sub_8216EE90) {}
+PPC_FUNC_IMPL(__imp__sub_8216F248) {}
 PPC_FUNC_IMPL(__imp__sub_82221388) {}
 PPC_FUNC_IMPL(__imp__sub_82222A30) {}
 }

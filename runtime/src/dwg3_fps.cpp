@@ -26,11 +26,14 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <thread>
 
 extern "C" void __imp__sub_82221388(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__sub_82222A30(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__sub_82150B30(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__sub_8216EE90(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__sub_8216F248(PPCContext& ctx, uint8_t* base);
 PPC_EXTERN_FUNC(sub_82260CE0);   // empties a draw queue
 PPC_EXTERN_FUNC(sub_8215F9B8);   // the game's clock
 
@@ -172,6 +175,84 @@ namespace
     }
 }
 
+// ---- The animation worker ----
+// An update opens each of its scenes (sub_8216EE90) and queues the models in it for a
+// worker thread (sub_82121D90), which poses them and closes the scene (sub_8216F248;
+// scene+116 is the number of passes still open). On the console a drawn frame lies
+// between two updates, so the worker is always done by the next; an update that comes
+// straight after another can find the scene still open. sub_8216EE90 then says no, the
+// game queues the models without a scene all the same, and the worker reads through
+// address 0x80 (a crash in sub_8217E458). So: every extra update waits for the scenes of
+// the one before, and opening a scene that is still open waits too.
+//   DWG3_SLOW_ANIM=<ms>    (a test) each scene takes the worker this much longer
+//   DWG3_NO_ANIM_WAIT=1    (a test) no waiting: the crash comes back
+namespace
+{
+    uint32_t s_scenes[32];   // opened by the current update (the main thread only)
+    int s_sceneCount = 0;
+    uint64_t s_sceneWaits = 0;
+
+    int TestValue(const char* name)
+    {
+        const char* v = std::getenv(name);
+        return v ? std::atoi(v) : 0;
+    }
+
+    // Waits until the worker has closed the scene. False if it never does (1 s).
+    bool WaitScene(uint8_t* base, uint32_t scene)
+    {
+        static const bool off = TestValue("DWG3_NO_ANIM_WAIT") != 0;
+        if (off || !PPC_LOAD_U32(scene + 116))
+            return true;
+        const Clock::time_point start = Clock::now();
+        while (PPC_LOAD_U32(scene + 116))
+        {
+            const auto waited = Clock::now() - start;
+            if (waited > std::chrono::seconds(1))
+            {
+                static std::atomic<int> s_logged{ 0 };
+                if (s_logged.fetch_add(1) < 5)
+                    dwg3::Log("Animation: scene 0x%08X still open after 1 s", scene);
+                return false;
+            }
+            if (waited > std::chrono::microseconds(200))
+                std::this_thread::sleep_for(std::chrono::microseconds(100));
+            else
+                std::this_thread::yield();
+        }
+        std::atomic_thread_fence(std::memory_order_seq_cst);
+        s_sceneWaits++;
+        if (s_sceneWaits == 1 || s_sceneWaits == 100 || s_sceneWaits % 10000 == 0)
+            dwg3::Log("Animation: waited for the worker thread %llu times so far (this one %.2f ms)",
+                      (unsigned long long)s_sceneWaits, std::chrono::duration<double, std::milli>(Clock::now() - start).count());
+        return true;
+    }
+
+    void WaitScenes(uint8_t* base)
+    {
+        for (int i = 0; i < s_sceneCount; i++)
+            WaitScene(base, s_scenes[i]);
+        s_sceneCount = 0;
+    }
+}
+
+PPC_FUNC(sub_8216EE90)
+{
+    const uint32_t scene = ctx.r3.u32;
+    WaitScene(base, scene);
+    __imp__sub_8216EE90(ctx, base);
+    if (ctx.r3.u32 && s_sceneCount < int(std::size(s_scenes)))
+        s_scenes[s_sceneCount++] = scene;
+}
+
+PPC_FUNC(sub_8216F248)
+{
+    static const int slow = TestValue("DWG3_SLOW_ANIM");
+    if (slow > 0 && s_mission)
+        std::this_thread::sleep_for(std::chrono::milliseconds(slow));
+    __imp__sub_8216F248(ctx, base);
+}
+
 // Input and update, once a frame in the game's loop. Returns 0 to quit.
 PPC_FUNC(sub_82221388)
 {
@@ -189,12 +270,14 @@ PPC_FUNC(sub_82221388)
         const int fps = dwg3::options::Fps();
         steps = s_play.Now(fps, fps < 45 ? 4 : 3);   // below 15-20 FPS the game slows down after all
     }
+    s_sceneCount = 0;
     for (int i = 0; i < steps; i++)
     {
         if (i)
         {
             if (!InMission(base, self))
                 break;
+            WaitScenes(base);
             SkipDraw(ctx, base);
             s_extra++;
         }

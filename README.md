@@ -63,6 +63,11 @@ right speed. Nobody has played it from start to finish yet, so please
 Not tested yet: big battles at 30 / 40 FPS, split screen, and handheld PCs. There is no online play,
 and no frame rate above 60.
 
+### What's new in 0.1.1
+
+- **Fixed a crash in missions at 30 or 40 FPS** (it could also happen at 60 after a slow frame): the
+  game now waits for its animation thread before it runs a second step in one frame.
+
 ## Installing (Windows 10/11, 64-bit)
 
 You need your own Dynasty Warriors: Gundam 3 disc image, or the folder of an already extracted disc, and about 6 GB of free space.
