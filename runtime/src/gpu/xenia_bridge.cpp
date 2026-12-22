@@ -3853,7 +3853,8 @@ namespace dwg3::renderer
         if (ok)
         {
             const uint8_t* p = static_cast<const uint8_t*>(bits);
-            const int step = w > 1600 ? 2 : 1, ow = w / step, oh = h / step;
+            static const bool full = std::getenv("DWG3_SHOT_FULL") != nullptr;   // large windows at their own size too
+            const int step = w > 1600 && !full ? 2 : 1, ow = w / step, oh = h / step;
             std::vector<uint8_t> rgb(size_t(ow) * oh * 3);
             for (int y = 0; y < oh; y++)
                 for (int x = 0; x < ow; x++)
