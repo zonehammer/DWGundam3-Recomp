@@ -35,7 +35,6 @@ namespace dwg3::options
         std::atomic<bool> s_vsyncRunning{ false };   // V-Sync as this run started (a change needs a restart)
         std::atomic<float> s_pacedFps{ 0 };   // the frame limiter's target when frames are paced to the display (0: none)
         std::atomic<int> s_fps{ GAME_DWG3 ? 60 : 30 };
-        std::atomic<bool> s_inMission{ false };
         std::atomic<int> s_fpsOverride{ 0 };   // video mode: temporary 30 FPS (not saved)
         std::atomic<int> s_cutsceneFps{ 1 };   // in-game cutscenes at 30 FPS
         std::atomic<bool> s_inCutscene{ false };
@@ -138,8 +137,8 @@ namespace dwg3::options
             renderer::SetVsyncRate(fps > 60 ? uint32_t(fps) : 60u);
 #elif GAME_DWG3
             // Dynasty Warriors: Gundam 3 presents once per guest vblank and moves its world
-            // a fixed 1/60 s per update, so the vblank is 60, always. In a mission 30 and 40
-            // are a wait before each swap, with more updates per frame (dwg3_fps.cpp).
+            // a fixed 1/60 s per update, so the vblank is 60, always. 30 and 40 are a
+            // wait before each swap, with more updates per frame (dwg3_fps.cpp).
             renderer::SetVsyncRate(60u);
 #elif GAME_DS
             // Fracture presents on every vblank, as fast as it can draw (about
@@ -211,7 +210,7 @@ namespace dwg3::options
     {
         std::fprintf(f, "# Dynasty Warriors: Gundam 3 Recomp options (F1 in game opens the settings overlay)\n");
 #if GAME_DWG3
-        std::fprintf(f, "# fps: 60 (the game's own), 40 or 30: in missions, always at the right speed; menus and movies run at 60 - F6 cycles in game\n");
+        std::fprintf(f, "# fps: 60 (the game's own), 40 or 30, in missions and menus alike, always at the right speed - F6 cycles in game\n");
 #else
         std::fprintf(f, "# fps: 30 (the game's own) up to 360, or 0 = match the monitor's refresh rate - F6 cycles in game\n");
 #endif
@@ -693,7 +692,7 @@ namespace dwg3::options
             return 30;
         int f = s_fps.load(std::memory_order_relaxed);
 #if GAME_DWG3
-        return s_inMission.load(std::memory_order_relaxed) ? std::clamp(f, 30, 60) : 60;   // menus, loading, movies: 60
+        return std::clamp(f, 30, 60);
 #else
         return f ? f : MonitorHz();
 #endif
@@ -725,11 +724,6 @@ namespace dwg3::options
         ApplyFps();
         if (s_cutsceneFps.load())
             Log(v ? "Cutscene: 30 FPS until it ends" : "Cutscene over: back to %d FPS", Fps());
-    }
-    void SetInMission(bool v)
-    {
-        if (s_inMission.exchange(v) != v && s_fps.load() != 60)
-            ApplyFps();
     }
     void SetVideoMode(bool v) { s_videoMode = v; Save(); }
     void SetFpsOverride(int fps)

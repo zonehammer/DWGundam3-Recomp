@@ -8,8 +8,11 @@
 // again after a late frame at 60. Between two updates with no draw between them,
 // SkipDraw does the draw's housekeeping: the queues emptied, the screen fade stepped.
 //
-// Only in missions (the scene with vtable 0x82002A98): menus, loading and movies stay
-// at the game's own 60, one update a frame.
+// Outside missions (the scene with vtable 0x82002A98) some draw code does move things, so
+// nothing is skipped there: the game's loops run as they are, draw and all, and at 30 or
+// 40 FPS only one present in every two (or so) goes through (sub_82150B30 below). That
+// covers the menus, loading, movies and the message boxes' own loops. At 60 the menus are
+// as the game has them.
 #include "game.h"
 
 #if GAME_DWG3
@@ -27,6 +30,7 @@
 
 extern "C" void __imp__sub_82221388(PPCContext& ctx, uint8_t* base);
 extern "C" void __imp__sub_82222A30(PPCContext& ctx, uint8_t* base);
+extern "C" void __imp__sub_82150B30(PPCContext& ctx, uint8_t* base);
 PPC_EXTERN_FUNC(sub_82260CE0);   // empties a draw queue
 PPC_EXTERN_FUNC(sub_8215F9B8);   // the game's clock
 
@@ -110,12 +114,17 @@ namespace
         PPC_STORE_U32(Hi(-32140, 7432) + 4, 0);   // sub_82261398: the pause dimming may step again
     }
 
-    // How many updates this frame needs.
-    int StepsNow(int fps)
+    // How many updates this frame needs, at most `most` (what is over that is let go).
+    struct Schedule
     {
-        static Clock::time_point last;
-        static double owed = 0, drift = 0;
-        static int fpsWas = 0;
+        Clock::time_point last;
+        double owed = 0, drift = 0;
+        int fpsWas = 0;
+        int Now(int fps, int most);
+    };
+    Schedule s_play, s_menus;
+    int Schedule::Now(int fps, int most)
+    {
         const Clock::time_point now = Clock::now();
         double dt = std::chrono::duration<double>(now - last).count();
         last = now;
@@ -141,7 +150,6 @@ namespace
             }
         }
         owed += counted / kStep;
-        const int most = fps < 45 ? 4 : 3;       // below 15-20 FPS the game slows down after all
         int steps = int(std::floor(owed + 0.01));
         if (steps > most)
         {
@@ -171,12 +179,16 @@ PPC_FUNC(sub_82221388)
     const bool mission = InMission(base, self);
     if (mission != s_mission.exchange(mission))
     {
-        dwg3::options::SetInMission(mission);
         dwg3::Log("Frame rate: %s (%d FPS, %llu extra updates and %llu dropped so far)",
-                  mission ? "mission, the world follows the clock" : "outside a mission, the game's own 60",
+                  mission ? "mission, the world follows the clock" : "outside a mission",
                   dwg3::options::Fps(), (unsigned long long)s_extra, (unsigned long long)s_dropped);
     }
-    int steps = mission && Uncoupled() ? StepsNow(dwg3::options::Fps()) : 1;
+    int steps = 1;
+    if (mission && Uncoupled())
+    {
+        const int fps = dwg3::options::Fps();
+        steps = s_play.Now(fps, fps < 45 ? 4 : 3);   // below 15-20 FPS the game slows down after all
+    }
     for (int i = 0; i < steps; i++)
     {
         if (i)
@@ -199,7 +211,7 @@ PPC_FUNC(sub_82221388)
 PPC_FUNC(sub_82222A30)
 {
     const uint32_t self = ctx.r3.u32;
-    if (Uncoupled() && InMission(base, self))
+    if (Uncoupled() && (InMission(base, self) || dwg3::options::Fps() < 60))
     {
         const uint32_t clock = PPC_LOAD_U32(Hi(-32091, -19692));
         const uint64_t freq = clock ? PPC_LOAD_U64(clock + 8) : 0;
@@ -213,9 +225,27 @@ PPC_FUNC(sub_82222A30)
     __imp__sub_82222A30(ctx, base);
 }
 
+// Present. Outside missions at 30 or 40 FPS the game's loops go round 60 times a second
+// all the same; the presents in between are left out (the next draw starts afresh).
+PPC_FUNC(sub_82150B30)
+{
+    static int leaveOut = 0;
+    const int fps = dwg3::options::Fps();
+    if (s_mission || fps >= 60 || !Uncoupled())
+        leaveOut = 0;
+    else if (leaveOut > 0)
+    {
+        leaveOut--;
+        return;
+    }
+    __imp__sub_82150B30(ctx, base);
+    if (!s_mission && fps < 60 && Uncoupled())
+        leaveOut = s_menus.Now(fps, 2) - 1;
+}
+
 namespace dwg3::options
 {
-    // Updates run against the clock, in missions (1.00 = the right speed).
+    // Updates run against the clock (1.00 = the right speed).
     double GameSpeed()
     {
         static Clock::time_point last = Clock::now();
@@ -223,7 +253,7 @@ namespace dwg3::options
         const double real = std::chrono::duration<double>(now - last).count();
         last = now;
         const double game = double(s_steps.exchange(0)) * kStep;
-        return s_mission && real > 0 ? game / real : 0;
+        return real > 0 ? game / real : 0;
     }
 }
 

@@ -2201,11 +2201,11 @@ namespace
                 return;
 #if GAME_DWG3
             {
-                // In missions (dwg3_fps.cpp).
+                // (dwg3_fps.cpp)
                 static const char* names[] = { "30", "40 (handheld)", "60 (the game's own)" };
                 static const int rates[] = { 30, 40, 60 };
                 int now = dwg3::options::ConfiguredFps(), index = now <= 30 ? 0 : now <= 40 ? 1 : 2;
-                if (RowCombo("Frame rate", &index, names, 3, "In missions; the game keeps its right speed at any of them. Menus run at 60."))
+                if (RowCombo("Frame rate", &index, names, 3, "Missions and menus alike; the game keeps its right speed at any of them."))
                     dwg3::options::SetFps(rates[index]);
                 if (dwg3::options::UnevenPacing())
                 {

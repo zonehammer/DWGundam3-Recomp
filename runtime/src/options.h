@@ -172,7 +172,6 @@ namespace dwg3::options
     // The game's own clock (lp2_fps.cpp) since the last call: how fast it ran against
     // the real one (1 = the right speed), or 0 when it hasn't run.
     double GameSpeed();
-    void SetInMission(bool v);   // DWG3: the chosen frame rate is for missions, the rest runs at 60
     // Button prompts: 0 = automatic (PlayStation with a PlayStation pad), 1 = Xbox, 2 = PlayStation.
     int ButtonPrompts();
     void SetButtonPrompts(int v);

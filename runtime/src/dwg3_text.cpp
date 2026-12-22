@@ -9,7 +9,10 @@
 // per language); "Device" is longer, so those entries are rebuilt with new
 // offsets - each still fits in the sectors it has - and the index gives their
 // new size. Nothing on disc changes: the reads of LINKDATA.BNS are patched as
-// they come in (kernel/fs.cpp). Leftover bytes between entries (old copies of
+// they come in (kernel/fs.cpp). The save devices' names ("Xbox 360 Hard Drive" and
+// "Xbox 360 Memory Unit", in each language) are lines of their own and, for the messages
+// that name the device ("Checking the DEVICE..."), strings in the game's program: those
+// become plain "Device". Leftover bytes between entries (old copies of
 // some lines, never read) are left alone.
 #include "game.h"
 #include "log.h"
@@ -22,6 +25,10 @@
 #include <mutex>
 #include <string>
 #include <vector>
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #if GAME_DWG3
 namespace dwg3
@@ -91,6 +98,12 @@ namespace dwg3::text
                 return {};
             const std::vector<uint8_t> tail(d.begin() + same.size(), d.end());
             for (auto& l : lines)
+                if (l.find("Xbox 360") != std::string::npos)   // a save device's name
+                {
+                    l = "Device";
+                    replaced++;
+                }
+            for (auto& l : lines)
                 for (size_t at = l.find("Xbox"); at != std::string::npos; at = l.find("Xbox", at + 6))
                 {
                     l.replace(at, 4, "Device");
@@ -106,9 +119,38 @@ namespace dwg3::text
             return out;
         }
 
+        // The save devices' names in the program (read-only data, 11 strings: Spanish,
+        // Italian, French, English / German and Japanese, a memory unit and a hard drive each).
+        void RenameDevices()
+        {
+            constexpr uint32_t kNames[] = { 0x8203C438, 0x8203C454, 0x8203C46C, 0x8203C484, 0x8203C49C, 0x8203C4B8,
+                                            0x8203C4CC, 0x8203C4E4, 0x8203C4F8, 0x8203C50C, 0x8203C520 };
+            int done = 0;
+            for (uint32_t at : kNames)
+            {
+                char* p = reinterpret_cast<char*>(GuestHostPtr(at));
+                const size_t len = strnlen(p, 40);
+                if (len >= 40 || !std::strstr(p, "Xbox 360"))
+                    continue;
+#ifdef _WIN32
+                DWORD before = 0;
+                if (!VirtualProtect(p, len, PAGE_READWRITE, &before))
+                    continue;
+#endif
+                std::memset(p, 0, len);
+                std::memcpy(p, "Device", 6);
+#ifdef _WIN32
+                VirtualProtect(p, len, before, &before);
+#endif
+                done++;
+            }
+            Log("Text: the save device is called \"Device\" (%d of %zu names in the program)", done, sizeof(kNames) / sizeof(kNames[0]));
+        }
+
         void Build(std::FILE* fp)
         {
             s_built = true;
+            RenameDevices();
             uint8_t hdr[16];
             std::fseek(fp, 0, SEEK_SET);
             if (std::fread(hdr, 1, 16, fp) != 16)

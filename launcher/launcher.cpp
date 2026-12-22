@@ -1461,7 +1461,7 @@ namespace
         if (fpsIndex < 0)
             fpsIndex = 2;
         HWND fpsCombo = Combo(kFps, L"Frame rate", { L"30", L"40 (handheld)", L"60 (the game's own)" }, 0,
-                              L"In missions; the game keeps its right speed at any of them. Menus run at 60.");
+                              L"Missions and menus alike; the game keeps its right speed at any of them.");
 #else
         HWND fpsCombo = Combo(kFps, L"Frame rate",
                               { L"30 (original)", L"40 (handheld)", L"60", L"120", L"144", L"165", L"240", L"360", L"Match monitor" }, 0,
