@@ -195,8 +195,7 @@ if(WIN32)
     set_target_properties(DWG3Launcher PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/runtime)
     target_compile_definitions(DWG3Launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN)
     target_include_directories(DWG3Launcher PRIVATE ${DWG3_VERSION_INCLUDE} ${CMAKE_SOURCE_DIR}/runtime/src)
-    # The launcher's banner (the project's own art, not the game's) goes next to it, if there is one.
-    # A local launcher_banner.png / .jpg (your own picture, kept out of git) works too.
+    # The launcher's banner (the project's own art, not the game's) goes next to it.
     foreach(_banner launcher_banner.jpg launcher_banner.png)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_banner})
             add_custom_command(TARGET DWG3Launcher POST_BUILD
@@ -204,7 +203,7 @@ if(WIN32)
                         $<TARGET_FILE_DIR:DWG3Launcher>/${_banner})
         endif()
     endforeach()
-    # The splash picture shown as the game starts (your own, kept out of git like the banner).
+    # The splash picture shown as the game starts (the project's own art).
     foreach(_splash splash.jpg splash.png)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/launcher/${_splash})
             add_custom_command(TARGET DWG3Launcher POST_BUILD

@@ -100,7 +100,8 @@ saves and settings stay.
 ## Legal
 
 Dynasty Warriors Gundam 3 Recompiled's own code is released under the [MIT licence](LICENSE); the third-party
-projects keep their own licences. This project contains no game code or assets and is
+projects keep their own licences. This project contains no game code or assets (the icon, launcher
+background and splash picture are AI-generated, not taken from the game) and is
 intended for people who own a legitimate copy of Dynasty Warriors: Gundam 3. It is not affiliated
 with or endorsed by Koei Tecmo, Omega Force, Bandai Namco or Sotsu/Sunrise.
 Dynasty Warriors and Gundam are trademarks of their respective owners.

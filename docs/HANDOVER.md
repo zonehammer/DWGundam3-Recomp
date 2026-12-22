@@ -59,7 +59,8 @@ tracking always off, plain button names in keybinds.h until the game's actions a
   at 0x8253xxxx-0x825Cxxxx).
 - Fallthrough fix: 16 functions fall through into the next one (listed in the recompile log).
 
-## Kept out of git
+## Pictures
 
-- `launcher/launcher.ico`, `launcher/launcher_banner.png`, `launcher/splash.jpg`: the user's own
-  pictures, used when present. A release builds with `launcher/game.ico` and the drawn background.
+- `launcher/game.ico` (game, launcher and Setup), `launcher/launcher_banner.png` (launcher background)
+  and `launcher/splash.jpg` (shown as the game starts) are the user's own AI-generated pictures, not
+  taken from the game. In git since 0.1.0, at the user's request. A local `launcher/launcher.ico` replaces the icon.

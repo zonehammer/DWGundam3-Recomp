@@ -23,12 +23,8 @@ __pycache__/
 /dist/
 /shaders/
 
-# Your own launcher icon (may be game artwork: keep it out of git)
+# Your own launcher icon instead of the project's (launcher/game.ico)
 /launcher/launcher.ico
-# Your own launcher background (kept out of git like the icon)
-/launcher/launcher_banner.png
-/launcher/splash.jpg
-/launcher/splash.png
 /dwg3_image.bin
 /soak/
 
