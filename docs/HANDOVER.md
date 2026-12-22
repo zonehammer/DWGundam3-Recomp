@@ -20,7 +20,10 @@ tracking always off, plain button names in keybinds.h until the game's actions a
 - [x] Phase 2: disc read, `default.xex` unpacked (see "The disc" below).
 - [x] Phase 3: helpers, jump tables, recompile: 0 warnings, 0 errors, 0 debug traps; all
   97 generated files pass a clang syntax check.
-- [ ] Phase 4-7: runtime bring-up, graphics/audio/input, polish, release.
+- [x] Phase 4-6: boots, graphics, audio, input, saves, launcher, F1 menu, FOV, 30 / 40 / 60 FPS at the
+  right speed (dwg3_fps.cpp), button prompts, cheats, "Device" / "Online" text (dwg3_text.cpp).
+- [x] Phase 7: 0.1.0 is the first release.
+- [ ] Not checked yet: big fights at 30 / 40 FPS, handheld performance, split screen, a full playthrough.
 
 ## The disc
 
@@ -56,9 +59,7 @@ tracking always off, plain button names in keybinds.h until the game's actions a
   at 0x8253xxxx-0x825Cxxxx).
 - Fallthrough fix: 16 functions fall through into the next one (listed in the recompile log).
 
-## Still to replace
+## Kept out of git
 
-- `launcher/game.ico`: the user's icon is `Gundam_Helmet.ico`, launcher background the
-  `57560207-...png` in their folder (both in H:\Dynasty Warriors 3-Recompiled).
-- Launcher / F1 theme (`launcher/theme.h`, the F1 menu in `runtime/src/gpu/xenia_bridge.cpp`):
-  still Fracture's look, to be redone in the game's own style.
+- `launcher/launcher.ico`, `launcher/launcher_banner.png`, `launcher/splash.jpg`: the user's own
+  pictures, used when present. A release builds with `launcher/game.ico` and the drawn background.

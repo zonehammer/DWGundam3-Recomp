@@ -187,7 +187,7 @@ endif()
 include(cmake/sdl.cmake)
 
 # ---------------------------------------------------------------------------
-# Lost Planet 2 Launcher: settings window that edits dwg3.ini and starts the game (Windows)
+# Launcher: settings window that edits dwg3.ini and starts the game (Windows)
 # ---------------------------------------------------------------------------
 if(WIN32)
     enable_language(RC)
@@ -236,7 +236,7 @@ if(WIN32)
 endif()
 
 # ---------------------------------------------------------------------------
-# Lost Planet 2 Setup: downloads the tools and the source, builds from the player's ISO
+# Setup: downloads the tools and the source, builds from the player's ISO
 # (Windows). Contains nothing from the game; published with each release.
 # ---------------------------------------------------------------------------
 if(WIN32)

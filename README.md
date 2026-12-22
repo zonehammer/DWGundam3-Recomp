@@ -10,8 +10,9 @@ It is built on the runtime, launcher and tools of
 [WET Recompiled](https://github.com/zonehammer/wet-recomp),
 [Conan Recompiled](https://github.com/zonehammer/conan-recomp),
 [Fight Night Champion Recompiled](https://github.com/zonehammer/fightnight-recomp),
-[Dark Sector Recompiled](https://github.com/zonehammer/darksector-recomp) and
-[Fracture Recompiled](https://github.com/zonehammer/Fracture-recomp).
+[Dark Sector Recompiled](https://github.com/zonehammer/darksector-recomp),
+[Fracture Recompiled](https://github.com/zonehammer/Fracture-recomp) and
+the Lost Planet 2 recomp.
 
 **This repository contains no game data.** You need your own copy of Dynasty Warriors:
 Gundam 3. The build extracts your disc and generates the C++ on your machine; nothing
@@ -19,9 +20,22 @@ derived from the game is ever committed.
 
 ## Status
 
-**Early work in progress (0.0.x): not playable yet.** The project has been set up from the
-Fracture recomp's runtime; the game's code has not been recompiled yet. Follow the commits
-for progress.
+**0.1.0, the first release: playable.** It starts, plays its movies, loads and saves, and
+missions run at the right speed. It is still early: nobody has played it from start to
+finish yet, so please [report](https://github.com/zonehammer/DWGundam3-Recomp/issues) what you find.
+
+- **Frame rate:** 60 (the game's own), 40 or 30, in missions and menus, always at the right
+  game speed. If a mission drops below 60 the game keeps its speed instead of going into slow motion.
+- **Picture:** 720p, 1440p or 4K, field of view 50-110 degrees, FXAA / SMAA, AMD FSR / CAS and
+  NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters.
+- **Controls:** controllers, or keyboard and mouse with your own key bindings. Button prompts
+  can show Xbox, PlayStation or keyboard / mouse icons.
+- **Launcher and F1 menu** in the game's own style; the F1 menu works with a controller (Back + Start).
+- **Cheats:** god mode and infinite SP, off by default.
+- **Saves:** backed up at every start; import them from Xenia or another PC in the launcher.
+
+Not in yet, or not tested: online play (there are no servers), frame rates above 60, big
+battles at 30 / 40 FPS, split screen, and handheld PCs.
 
 ## Installing (Windows 10/11, 64-bit)
 
