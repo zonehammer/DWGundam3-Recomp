@@ -22,8 +22,9 @@ tracking always off, plain button names in keybinds.h until the game's actions a
   97 generated files pass a clang syntax check.
 - [x] Phase 4-6: boots, graphics, audio, input, saves, launcher, F1 menu, FOV, 30 / 40 / 60 FPS at the
   right speed (dwg3_fps.cpp), button prompts, cheats, "Device" / "Online" text (dwg3_text.cpp).
+  Cheats are per player: god mode, infinite SP, infinite boost; addresses in dwg3_cheats.cpp.
 - [x] Phase 7: 0.1.0 is the first release.
-- [ ] Not checked yet: big fights at 30 / 40 FPS, handheld performance, split screen, a full playthrough.
+- [ ] Not checked yet: big fights at 30 / 40 FPS, handheld performance, long split-screen missions, a full playthrough.
 
 ## The disc
 
@@ -66,6 +67,14 @@ tracking always off, plain button names in keybinds.h until the game's actions a
   Test switches: `DWG3_SLOW_ANIM=<ms>`, `DWG3_NO_ANIM_WAIT=1`.
 - Mission maps: LINKDATA.BNS entries 4052-4068 (G1TG, one 512x512 DXT5 each, untiled). Redrawn by
   dwg3_hdmap.h / .cpp; the icons are on the 512x256 8888 sheet with hash 55DBEF97FB686BA7.
+
+- Voices: English and Japanese are both on the disc (LINKDATA.ANS entries 44-47) and in 23 of the 26 movies. The
+  game's own option is the byte 0x8267785A (1 = Japanese), read for every line; dwg3_voices.cpp writes it.
+- Menu colours by faction: runtime/src/factions.h maps every colour the launcher (theme.h Look / Brush, menu_ui.h C)
+  and the F1 menu (the vertices, at the end of OnDraw) draw. New menu colours need nothing extra.
+- Split screen (split_screen, off by default): input.cpp SplitPads gives the game a second controller. The game's
+  own table 0x829D83F4 (a word per player, a bit per controller; 15 = title screen) says who has which; Start on
+  the second one in the mission menu brings player 2 in (sub_82411178). Player 2 needs no profile.
 
 ## Pictures
 

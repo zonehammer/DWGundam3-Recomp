@@ -17,6 +17,7 @@
 #include "achievements.h"
 #include "keybinds.h"
 #include "gpu_info.h"
+#include "factions.h"
 #include "photo.h"
 #include "textentry.h"
 #include "music.h"
@@ -640,6 +641,13 @@ namespace
                 DrawQuitHint(io, scale);
                 DrawPhoto(io, scale);
             }
+
+            // The chosen faction's colours: every corner of everything just drawn (pictures are white: they stay).
+            if (dwg3::factions::Current())
+                for (ImGuiWindow* w : ImGui::GetCurrentContext()->Windows)
+                    if (w->Active)
+                        for (ImDrawVert& v : w->DrawList->VtxBuffer)
+                            v.col = dwg3::factions::Map(v.col);
 
             if (!dwg3::textentry::Active() && !s_overlayOpen && !dwg3::options::ShowFps() && !PopupPending() && s_quitHold < 0 &&
                 !SplashActive() &&
@@ -1866,9 +1874,25 @@ namespace
                 for (int i = 0; i < 6; i++)
                     if (kIds[i] == setting)
                         pick = i;
-                if (RowCombo("Language", &pick, kNames, 6, "Text and speech. Takes effect at the next start."))
+                if (RowCombo("Language", &pick, kNames, 6, "Text in the menus and subtitles. Takes effect at the next start."))
                     dwg3::options::SetLanguage(kIds[pick]);
             }
+#if GAME_DWG3
+            {
+                static const char* kNames[dwg3::factions::kCount];
+                for (int i = 0; i < dwg3::factions::kCount; i++)
+                    kNames[i] = dwg3::factions::kLooks[i].name;
+                int pick = dwg3::options::MenuColours();
+                if (RowCombo("Menu colours", &pick, kNames, dwg3::factions::kCount, "The colours of this menu and the launcher."))
+                    dwg3::options::SetMenuColours(pick);
+            }
+            {
+                static const char* kNames[] = { "As set in the game", "English", "Japanese" };   // as the launcher
+                int pick = dwg3::options::Voices();
+                if (RowCombo("Voices", &pick, kNames, 3, "Missions and movies. Changes from the next line spoken; a movie that is playing keeps its own."))
+                    dwg3::options::SetVoices(pick);
+            }
+#endif
 #if !GAME_FNC
             {
                 static const char* kNames[] = { "Automatic", "Xbox", "PlayStation", "Keyboard / mouse" };
@@ -2335,6 +2359,21 @@ namespace
                 bool vibration = dwg3::options::Vibration();
                 if (RowCheck("Vibration", &vibration, "Controller rumble."))
                     dwg3::options::SetVibration(vibration);
+#if GAME_DWG3
+                bool split = dwg3::options::SplitScreen();
+                if (RowCheck("Split screen", &split, "A second controller is player 2: press Start on it in the mission menu. Off: every controller is player 1."))
+                    dwg3::options::SetSplitScreen(split);
+#endif
+                int dead = dwg3::options::StickDeadzoneLeft(), deadPick = dead;
+                Row("Left stick dead zone", "Turn it up if you drift without touching the stick. 0 is the game's own.");
+                Slider("##deadl", &deadPick, 0, 50, "%d%%");
+                if (deadPick != dead)
+                    dwg3::options::SetStickDeadzoneLeft(deadPick);
+                dead = deadPick = dwg3::options::StickDeadzoneRight();
+                Row("Right stick dead zone", "Turn it up if the camera turns by itself. 0 is the game's own.");
+                Slider("##deadr", &deadPick, 0, 50, "%d%%");
+                if (deadPick != dead)
+                    dwg3::options::SetStickDeadzoneRight(deadPick);
 #if GAME_DS
                 bool god = dwg3::options::GodMode();
                 if (RowCheck("God mode", &god, "For testing: the game's own cheat - you take no damage."))
@@ -2406,12 +2445,20 @@ namespace
         {
             if (!BeginRows("cheats"))
                 return;
-            bool god = dwg3::options::GodMode();
-            if (RowCheck("God mode", &god, "Your armor never drops."))
-                dwg3::options::SetGodMode(god);
-            bool sp = dwg3::options::InfiniteGauge();
-            if (RowCheck("Infinite SP", &sp, "The SP gauge stays full: SP attacks whenever you like."))
-                dwg3::options::SetInfiniteGauge(sp);
+            static const struct { const char* label; const char* help; int player, cheat; } kRows[] = {
+                { "Player 1: God mode", "Player 1's armor never drops.", 0, dwg3::options::kCheatGod },
+                { "Player 1: Infinite SP", "Player 1's SP gauge stays full: SP attacks whenever you like.", 0, dwg3::options::kCheatSp },
+                { "Player 1: Infinite boost", "Player 1's boost gauge stays full: dash as long as you like.", 0, dwg3::options::kCheatBoost },
+                { "Player 2: God mode", "Split screen: player 2's armor never drops.", 1, dwg3::options::kCheatGod },
+                { "Player 2: Infinite SP", "Split screen: player 2's SP gauge stays full.", 1, dwg3::options::kCheatSp },
+                { "Player 2: Infinite boost", "Split screen: player 2's boost gauge stays full.", 1, dwg3::options::kCheatBoost },
+            };
+            for (auto& row : kRows)
+            {
+                bool on = dwg3::options::PlayerCheat(row.player, row.cheat);
+                if (RowCheck(row.label, &on, row.help))
+                    dwg3::options::SetPlayerCheat(row.player, row.cheat, on);
+            }
             EndRows();
         }
 #endif
@@ -2508,7 +2555,7 @@ namespace
                 { "Cheats", "God mode, ammo, thermal energy and the Battle Gauge.", [&] { TabCheats(); } },
 #endif
 #if GAME_DWG3
-                { "Cheats", "God mode and infinite SP.", [&] { TabCheats(); } },
+                { "Cheats", "God mode, infinite SP and infinite boost, for each player.", [&] { TabCheats(); } },
 #endif
                 { "Achievements", "What you have unlocked so far.", [&] { DrawAchievements(scale); } },
             };

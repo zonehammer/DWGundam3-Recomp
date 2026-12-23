@@ -117,10 +117,10 @@ namespace
         kFps = 100, kResolution, kFullscreen, kShowFps,
         kFilter, kSharpness, kAntialiasing,
         kMouseAim, kMouseNative, kSensitivity, kInvertY, kVibration,
-        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kFov, kAsyncShaders, kShaderPreload, kLanguage,
+        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kFov, kAsyncShaders, kShaderPreload, kLanguage, kVoices, kMenuColours, kSplitScreen, kDeadLeft, kDeadRight,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
-        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kHelp, kTabFirst,   // the sections, in order
+        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kCheatGod, kCheatGod2, kCheatGauge2, kCheatBoost, kCheatBoost2, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kHelp, kTabFirst,   // the sections, in order
         kMenuOpenSaves = 500, kMenuBackup, kMenuImportZip, kMenuImportFolder, kMenuClearShaders, kMenuFreeSpace,
 
         kKeyFirst = 300,                       // one combo per keybinds action
@@ -549,6 +549,8 @@ namespace
         s_ini.Set("mouse_native", Checked(kMouseNative));
 #endif
         s_ini.Set("vibration", Checked(kVibration));
+        s_ini.Set("stick_deadzone_left", Pos(kDeadLeft));
+        s_ini.Set("stick_deadzone_right", Pos(kDeadRight));
         s_ini.Set("shader_cache", Checked(kShaderCache));
 #if !GAME_DWG3
         s_ini.Set("video_mode", Checked(kVideoMode));
@@ -558,6 +560,9 @@ namespace
         s_ini.Set("anisotropic_filtering", Checked(kAniso));
 #if GAME_DWG3
         s_ini.Set("hd_map", Checked(kHdMap));
+        s_ini.Set("split_screen", Checked(kSplitScreen));
+        s_ini.Set("menu_colours", std::max(Selected(kMenuColours), 0));
+        s_ini.Set("voices", std::min(std::max(Selected(kVoices), 0), 2));
 #endif
         s_ini.Set("save_backups", Checked(kSaveBackups));
         s_ini.Set("async_shaders", Checked(kAsyncShaders));
@@ -576,6 +581,10 @@ namespace
 #if GAME_DWG3
         s_ini.Set("god_mode", Checked(kCheatGod));
         s_ini.Set("infinite_sp", Checked(kCheatGauge));
+        s_ini.Set("infinite_boost", Checked(kCheatBoost));
+        s_ini.Set("infinite_boost_p2", Checked(kCheatBoost2));
+        s_ini.Set("god_mode_p2", Checked(kCheatGod2));
+        s_ini.Set("infinite_sp_p2", Checked(kCheatGauge2));
 #endif
 #if GAME_JWSH
         s_ini.Set("god_mode", Checked(kCheatGod));
@@ -1417,7 +1426,17 @@ namespace
                 if (kLanguageIds[i] == lang)
                     pick = i;
             Combo(kLanguage, L"Language", { L"Automatic (Windows)", L"English", L"Deutsch", L"Français", L"Español", L"Italiano" }, pick,
-                  L"Text and speech.");
+                  L"Text in the menus and subtitles.");
+        }
+#if GAME_DWG3
+        Combo(kVoices, L"Voices", { L"As set in the game", L"English", L"Japanese" }, clampIni("voices", 0, 0, 2),
+              L"Missions and movies. Both are on your disc. The game's own setting is Audio Language, in its options.");
+#endif
+        {
+            HWND c = Combo(kMenuColours, L"Menu colours", {}, 0, L"The colours of this launcher and the F1 menu.");
+            for (const auto& look : dwg3::factions::kLooks)
+                SendMessageW(c, CB_ADDSTRING, 0, LPARAM(std::wstring(look.name, look.name + std::strlen(look.name)).c_str()));
+            SendMessageW(c, CB_SETCURSEL, WPARAM(dwg3::factions::Current()), 0);
         }
         Combo(kPrompts, L"Button prompts", { L"Automatic", L"Xbox", L"PlayStation", L"Keyboard / mouse" }, clampIni("button_prompts", 0, 0, 3),
               L"Automatic: keyboard and mouse with no controller connected, PlayStation symbols with a PlayStation controller, Xbox otherwise.");
@@ -1492,6 +1511,11 @@ namespace
 
         AddSection(L"Controls", L"Controller, mouse and keyboard.");
         Check(kVibration, L"Vibration", ini.Get("vibration", 1) != 0, L"Controller rumble.");
+#if GAME_DWG3
+        Check(kSplitScreen, L"Split screen", ini.Get("split_screen", 0) != 0, L"A second controller is player 2: press Start on it in the mission menu. Off: every controller is player 1.");
+#endif
+        Slider(kDeadLeft, L"Left stick dead zone", 0, 50, clampIni("stick_deadzone_left", 0, 0, 50), L"%", L"Turn it up if you drift without touching the stick. 0 is the game's own.");
+        Slider(kDeadRight, L"Right stick dead zone", 0, 50, clampIni("stick_deadzone_right", 0, 0, 50), L"%", L"Turn it up if the camera turns by itself. 0 is the game's own.");
         Check(kMouseAim, L"Mouse aim", ini.Get("mouse_aim", 1) != 0, L"Play with WASD and the mouse: the mouse turns the camera and aims.");
         Slider(kSensitivity, L"Mouse sensitivity", 1, 200, ini.Get("mouse_sensitivity", 50), L"", L"How far the camera turns when the mouse moves.");
         Check(kInvertY, L"Invert mouse Y", ini.Get("mouse_invert_y", 0) != 0, L"Moving the mouse up looks down.");
@@ -1514,9 +1538,13 @@ namespace
 #endif
 #if GAME_DWG3
         // Cheats (dwg3_cheats.cpp, as the F1 menu's Cheats page).
-        AddSection(L"Cheats", L"God mode and infinite SP.");
-        Check(kCheatGod, L"God mode", ini.Get("god_mode", 0) != 0, L"Your armor never drops.");
-        Check(kCheatGauge, L"Infinite SP", ini.Get("infinite_sp", 0) != 0, L"The SP gauge stays full: SP attacks whenever you like.");
+        AddSection(L"Cheats", L"God mode, infinite SP and infinite boost, for each player.");
+        Check(kCheatGod, L"Player 1: God mode", ini.Get("god_mode", 0) != 0, L"Player 1's armor never drops.");
+        Check(kCheatGauge, L"Player 1: Infinite SP", ini.Get("infinite_sp", 0) != 0, L"Player 1's SP gauge stays full: SP attacks whenever you like.");
+        Check(kCheatBoost, L"Player 1: Infinite boost", ini.Get("infinite_boost", 0) != 0, L"Player 1's boost gauge stays full: dash as long as you like.");
+        Check(kCheatGod2, L"Player 2: God mode", ini.Get("god_mode_p2", 0) != 0, L"Split screen: player 2's armor never drops.");
+        Check(kCheatGauge2, L"Player 2: Infinite SP", ini.Get("infinite_sp_p2", 0) != 0, L"Split screen: player 2's SP gauge stays full.");
+        Check(kCheatBoost2, L"Player 2: Infinite boost", ini.Get("infinite_boost_p2", 0) != 0, L"Split screen: player 2's boost gauge stays full.");
 #endif
         AddSection(L"Help", L"Updates, bug reports and your achievements.");
         Button(kCheckUpdates, L"Updates", L"Check", L"Looks for a new release on GitHub.");
@@ -1614,6 +1642,12 @@ namespace
                 case kMenuClearShaders: ClearShaders(); break;
                 }
                 return 0;
+            case kMenuColours:   // at once: the page and everything on it is painted again
+                dwg3::factions::Set(Selected(kMenuColours));
+                PaintBackground();
+                ShowSection(s_section);
+                dwg3::theme::DarkTitleBar(s_window);
+                return 0;
             case kKeyboard: OpenKeys(); return 0;
             case kCheckUpdates: CheckForUpdates(); return 0;
             case kReportBug: ReportBug(); return 0;
@@ -1688,6 +1722,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
                              L"); change them here any time.";
     }
     s_ini.Load(s_iniPath);
+    dwg3::factions::Set(s_ini.Get("menu_colours", 0));
 
     // The smaller windows need up to 640 x 490 at 100%.
     const dwg3::theme::Screen screen = dwg3::theme::FitScreen(640, 490);

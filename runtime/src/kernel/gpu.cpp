@@ -827,6 +827,7 @@ namespace dwg3::fnc { void FrameTick(); }
 namespace dwg3::prompts { void OnFrame(); }
 #endif
 #if GAME_DWG3
+namespace dwg3::voices { void OnFrame(); }
 namespace dwg3::cheats { void OnFrame(); }
 #endif
 
@@ -890,6 +891,7 @@ static void NotePerformance()
     dwg3::prompts::OnFrame();   // button icons follow the input device
 #endif
 #if GAME_DWG3
+    dwg3::voices::OnFrame();    // English / Japanese voices (dwg3_voices.cpp)
     dwg3::cheats::OnFrame();    // god mode / infinite SP (dwg3_cheats.cpp)
 #endif
 #if GAME_FNC

@@ -1,7 +1,7 @@
 // Exercises the constructs the real generated code relies on.
 #include "ppc_recomp_shared.h"
 
-// The game functions the runtime hooks or calls (dwg3_fov.cpp, dwg3_fps.cpp).
+// The game functions the runtime hooks or calls (dwg3_fov.cpp, dwg3_fps.cpp, dwg3_voices.cpp).
 extern "C" {
 PPC_FUNC_IMPL(__imp__sub_821289B8) {}
 PPC_FUNC_IMPL(__imp__sub_82150B30) {}
@@ -9,6 +9,7 @@ PPC_FUNC_IMPL(__imp__sub_8216EE90) {}
 PPC_FUNC_IMPL(__imp__sub_8216F248) {}
 PPC_FUNC_IMPL(__imp__sub_82221388) {}
 PPC_FUNC_IMPL(__imp__sub_82222A30) {}
+PPC_FUNC_IMPL(__imp__sub_822C9F50) {}
 }
 PPC_FUNC(sub_8215F9B8) {}
 PPC_FUNC(sub_82260CE0) {}

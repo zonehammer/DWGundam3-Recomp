@@ -74,6 +74,8 @@ PPC_FUNC(sub_821289B8)
     float f0 = LoadF(base, cam + 328), a0 = LoadF(base, cam + 332);
     // Only the 16:9 game cameras: square ones (aspect 1) are shadow / reflection views.
     bool ok = f0 > 0.05f && f0 < 3.0f && a0 > 1.2f && a0 < 2.6f;
+    if (dwg3::options::SplitScreen() && f0 > 0.05f && f0 < 3.0f)   // half the screen: one above the other, or side by side
+        ok = ok || (a0 >= 2.6f && a0 < 4.2f) || (a0 > 0.8f && a0 < 0.95f);
     static std::atomic<bool> s_skipLogged{ false };
     if (!ok && !s_skipLogged.exchange(true))
         dwg3::Log("FOV: left alone - camera 0x%08X vertical %.1f degrees, aspect %.4f (not a 16:9 game camera), lr 0x%08X", cam,
@@ -88,6 +90,10 @@ PPC_FUNC(sub_821289B8)
         if (wide >= 1.001f)
             StoreF(base, cam + 332, a0 * wide);
     }
+    // Diagnostics: the shapes of the views seen (split screen's are half a screen).
+    if (static std::atomic<float> s_shape{ 0 }; f0 > 0.05f && f0 < 3.0f && s_shape.exchange(a0) != a0)
+        if (static std::atomic<int> s_shapes{ 0 }; s_shapes.fetch_add(1) < 12)
+            dwg3::Log("FOV: a view of aspect %.4f, vertical %.2f degrees (camera 0x%08X, %s)", a0, f0 * 57.29578f, cam, ok ? "ours" : "left alone");
     // Diagnostics: each new camera FOV seen, up to 20 (which cameras go through here).
     static std::atomic<int> s_logged{ 0 };
     static std::atomic<uint32_t> s_last{ 0 };

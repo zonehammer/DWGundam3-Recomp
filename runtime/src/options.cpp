@@ -1,5 +1,6 @@
 #include "game.h"
 #include "options.h"
+#include "factions.h"
 #include "photo.h"
 #include "keybinds.h"
 #include "gpu_info.h"
@@ -40,7 +41,7 @@ namespace dwg3::options
         std::atomic<bool> s_inCutscene{ false };
         std::atomic<int> s_videoMode{ 1 };
         int s_scale = 1, s_scaleRunning = 1;
-        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_hdMap{ 1 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_infiniteEnergy{ 0 }, s_infiniteGauge{ 0 }, s_oneHitKills{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_cameraFov{ kGameCameraFov }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
+        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_hdMap{ 1 }, s_voices{ 0 }, s_godMode2{ 0 }, s_infiniteSp2{ 0 }, s_boost{ 0 }, s_boost2{ 0 }, s_splitScreen{ 0 }, s_deadzoneLeft{ 0 }, s_deadzoneRight{ 0 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_infiniteEnergy{ 0 }, s_infiniteGauge{ 0 }, s_oneHitKills{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_cameraFov{ kGameCameraFov }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
         // dwg3.ini lives next to the exe, where the launcher edits it - not in
         // whatever folder the game was started from (two copies drifted apart:
         // launcher settings "not saving"). An older copy in the current folder
@@ -241,6 +242,9 @@ namespace dwg3::options
 #endif
         std::fprintf(f, "# vibration: controller rumble on (1) or off (0)\n");
         std::fprintf(f, "vibration = %d\n", s_vibration.load());
+        std::fprintf(f, "# stick_deadzone_left / _right: 0-50, in %% of the stick's travel, on top of the game's own (for sticks that drift)\n");
+        std::fprintf(f, "stick_deadzone_left = %d\n", s_deadzoneLeft.load());
+        std::fprintf(f, "stick_deadzone_right = %d\n", s_deadzoneRight.load());
 #if GAME_JWSH
         std::fprintf(f, "# cheats (take effect at the next start): god_mode = no damage, one_hit_kills, infinite_tequila = Tequila Time never runs out, fast_bombs = Tequila Bombs fill fast\n");
         std::fprintf(f, "one_hit_kills = %d\n", s_oneHitKills.load());
@@ -255,6 +259,9 @@ namespace dwg3::options
 #if GAME_DWG3
         std::fprintf(f, "# cheats (work at once, mid-mission too): god_mode = your armor never drops, infinite_sp = the SP gauge stays full\n");
         std::fprintf(f, "infinite_sp = %d\n", s_infiniteGauge.load());
+        std::fprintf(f, "# the boost (thruster) gauge stays full\ninfinite_boost = %d\n", s_boost.load());
+        std::fprintf(f, "# player 2's, in split screen\n");
+        std::fprintf(f, "god_mode_p2 = %d\ninfinite_sp_p2 = %d\ninfinite_boost_p2 = %d\n", s_godMode2.load(), s_infiniteSp2.load(), s_boost2.load());
 #endif
         std::fprintf(f, "god_mode = %d\n", s_godMode.load());
         std::fprintf(f, "infinite_ammo = %d\n", s_infiniteAmmo.load());
@@ -341,6 +348,12 @@ namespace dwg3::options
         std::fprintf(f, "# anisotropic_filtering: 1 = 16x (sharper floors and walls at an angle), 0 = as the game sets it\n");
         std::fprintf(f, "anisotropic_filtering = %d\n", s_aniso.load());
 #if GAME_DWG3
+        std::fprintf(f, "# split_screen: 1 = a second controller is player 2 (press Start on it in the mission menu), 0 = every controller is player 1\n");
+        std::fprintf(f, "split_screen = %d\n", s_splitScreen.load());
+        std::fprintf(f, "# menu_colours: the launcher's and the F1 menu's: 0 = Gundam, 1 = Earth Federation, 2 = Zeon, 3 = Red Comet, 4 = Titans, 5 = Celestial Being, 6 = Newtype\n");
+        std::fprintf(f, "menu_colours = %d\n", factions::Current());
+        std::fprintf(f, "# voices: 0 = as set in the game (Options, Audio Language), 1 = English, 2 = Japanese\n");
+        std::fprintf(f, "voices = %d\n", s_voices.load());
         std::fprintf(f, "# hd_map: 1 = the mission map and its icons redrawn in high resolution, 0 = as the game has them\n");
         std::fprintf(f, "hd_map = %d\n", s_hdMap.load());
 #endif
@@ -586,6 +599,13 @@ namespace dwg3::options
                 else if (!std::strcmp(key, "music_volume")) s_musicVolume = Clamp(value, 0, 100);
                 else if (!std::strcmp(key, "music_shuffle")) s_musicShuffle = value != 0;
                 else if (!std::strcmp(key, "anisotropic_filtering")) s_aniso = value != 0;
+                else if (!std::strcmp(key, "god_mode_p2")) s_godMode2 = value != 0;
+                else if (!std::strcmp(key, "infinite_boost")) s_boost = value != 0;
+                else if (!std::strcmp(key, "infinite_boost_p2")) s_boost2 = value != 0;
+                else if (!std::strcmp(key, "infinite_sp_p2")) s_infiniteSp2 = value != 0;
+                else if (!std::strcmp(key, "split_screen")) s_splitScreen = value != 0;
+                else if (!std::strcmp(key, "menu_colours")) factions::Set(value);
+                else if (!std::strcmp(key, "voices")) s_voices = Clamp(value, 0, 2);
                 else if (!std::strcmp(key, "hd_map")) s_hdMap = value != 0;
                 else if (!std::strcmp(key, "save_backups")) s_autoBackup = value != 0;
                 else if (!std::strcmp(key, "film_grain")) s_filmGrain = Clamp(value, 0, 100);
@@ -601,6 +621,8 @@ namespace dwg3::options
                 else if (!std::strcmp(key, "hide_borders")) s_hideBorders = value != 0;
                 else if (!std::strcmp(key, "vsync")) s_vsync = value != 0;
                 else if (!std::strcmp(key, "button_prompts")) s_buttonPrompts = Clamp(value, 0, 3);
+                else if (!std::strcmp(key, "stick_deadzone_left")) s_deadzoneLeft = Clamp(value, 0, 50);
+                else if (!std::strcmp(key, "stick_deadzone_right")) s_deadzoneRight = Clamp(value, 0, 50);
                 else if (!std::strcmp(key, "vibration")) s_vibration = value != 0;
                 else if (!std::strcmp(key, "god_mode")) s_godMode = value != 0;
                 else if (!std::strcmp(key, "infinite_ammo")) s_infiniteAmmo = value != 0;
@@ -809,6 +831,20 @@ namespace dwg3::options
         }
         Save();
     }
+    static std::atomic<int>& CheatOf(int player, int cheat)
+    {
+        if (cheat == kCheatBoost)
+            return player ? s_boost2 : s_boost;
+        return cheat == kCheatGod ? (player ? s_godMode2 : s_godMode) : (player ? s_infiniteSp2 : s_infiniteGauge);
+    }
+    bool PlayerCheat(int player, int cheat) { return CheatOf(player, cheat).load(std::memory_order_relaxed) != 0; }
+    void SetPlayerCheat(int player, int cheat, bool v) { CheatOf(player, cheat) = v; Save(); }
+    bool SplitScreen() { return s_splitScreen.load(std::memory_order_relaxed) != 0; }
+    void SetSplitScreen(bool v) { s_splitScreen = v; Save(); }
+    int MenuColours() { return factions::Current(); }
+    void SetMenuColours(int v) { factions::Set(v); Save(); }
+    int Voices() { return s_voices.load(std::memory_order_relaxed); }
+    void SetVoices(int v) { s_voices = Clamp(v, 0, 2); Save(); }
     bool HdMap() { return s_hdMap.load(std::memory_order_relaxed) != 0; }
     void SetHdMap(bool v) { s_hdMap = v; Save(); }
     bool AnisotropicFiltering() { return s_aniso.load(std::memory_order_relaxed) != 0; }
@@ -905,6 +941,10 @@ namespace dwg3::options
     void SetFullscreen(bool v) { s_fullscreen = v; Save(); }
     bool AchievementPopups() { return s_achievementPopups.load() != 0; }
     void SetAchievementPopups(bool v) { s_achievementPopups = v; Save(); }
+    int StickDeadzoneLeft() { return s_deadzoneLeft.load(std::memory_order_relaxed); }
+    int StickDeadzoneRight() { return s_deadzoneRight.load(std::memory_order_relaxed); }
+    void SetStickDeadzoneLeft(int v) { s_deadzoneLeft = Clamp(v, 0, 50); Save(); }
+    void SetStickDeadzoneRight(int v) { s_deadzoneRight = Clamp(v, 0, 50); Save(); }
     bool Vibration() { return s_vibration.load(std::memory_order_relaxed) != 0; }
     void SetVibration(bool v) { s_vibration = v; Save(); }
     bool GodMode() { return s_godMode.load(std::memory_order_relaxed) != 0; }

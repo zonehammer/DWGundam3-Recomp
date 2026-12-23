@@ -50,6 +50,11 @@ namespace dwg3::options
     bool AchievementPopups();
     void SetAchievementPopups(bool v);
     bool Vibration();
+    // The sticks' dead zones, 0-50% (0 = only the game's own); input.cpp, stick.h.
+    int StickDeadzoneLeft();
+    int StickDeadzoneRight();
+    void SetStickDeadzoneLeft(int v);
+    void SetStickDeadzoneRight(int v);
     // Cheats (lp2_cheats.cpp), all live and off by default.
     bool GodMode();
     void SetGodMode(bool v);
@@ -128,6 +133,16 @@ namespace dwg3::options
     bool SkipIntro();
     void SetSkipIntro(bool v);
     // 16x anisotropic filtering for everything the game samples (Xenia's override).
+    // Dynasty Warriors: Gundam 3's cheats, each player (0 or 1) with their own (dwg3_cheats.cpp).
+    enum { kCheatGod, kCheatSp, kCheatBoost, kPlayerCheats };
+    bool PlayerCheat(int player, int cheat);
+    void SetPlayerCheat(int player, int cheat, bool v);
+    bool SplitScreen();        // a second controller is player 2 (input.cpp SplitPads)
+    void SetSplitScreen(bool v);
+    int MenuColours();         // the F1 menu's and the launcher's colours (factions.h)
+    void SetMenuColours(int v);
+    int Voices();              // Dynasty Warriors: Gundam 3: 0 = the game's own Audio Language option, 1 = English, 2 = Japanese (dwg3_voices.cpp)
+    void SetVoices(int v);
     bool HdMap();              // Dynasty Warriors: Gundam 3: the mission map and its icons redrawn (dwg3_hdmap.cpp)
     void SetHdMap(bool v);
     bool AnisotropicFiltering();

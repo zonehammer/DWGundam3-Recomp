@@ -55,10 +55,13 @@
 | **Field of view** | 50 to 110 degrees, changes straight away |
 | **HD map** | Every mission's map redrawn in high resolution, and its icons sharper at 1440p and 4K |
 | **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
-| **Controls** | Controllers, or keyboard and mouse with your own key bindings |
+| **Split screen** | Two players on one PC with two controllers, in the game's own split screen |
+| **Voices** | English or Japanese, switched straight away from the launcher or the F1 menu |
+| **Controls** | Controllers with adjustable stick dead zones, or keyboard and mouse with your own key bindings |
 | **Button prompts** | Xbox, PlayStation or keyboard / mouse, picked automatically or by you |
 | **Launcher and F1 menu** | In the game's own style; both work with a controller (Back + Start opens the F1 menu) |
-| **Cheats** | God mode and infinite SP, off by default |
+| **Menu colours** | Seven looks: Gundam, Earth Federation, Zeon, Red Comet, Titans, Celestial Being and Newtype |
+| **Cheats** | God mode, infinite SP and infinite boost, each switched separately for player 1 and player 2; off by default |
 | **Saves** | Backed up when you start the game; import them from Xenia or another PC |
 | **Languages** | English, German, French, Spanish and Italian |
 
@@ -68,8 +71,19 @@
 right speed. Nobody has played it from start to finish yet, so please
 [report](https://github.com/zonehammer/DWGundam3-Recomp/issues) what you find.
 
-Not tested yet: big battles at 30 / 40 FPS, split screen, and handheld PCs. There is no online play,
+Split screen works, but has only had a short test. Not tested yet: big battles at 30 / 40 FPS, and handheld PCs. There is no online play,
 and no frame rate above 60.
+
+### What's new in 0.2.0
+
+- **Split screen:** two players with two controllers. Turn on **Split screen** (Controls); player 2 presses
+  Start in the mission menu to join.
+- **Voices:** English or Japanese, from the launcher or the F1 menu (General). It stays in step with the
+  game's own Audio Language option.
+- **Menu colours:** seven looks for the launcher and the F1 menu (General).
+- **Cheats for each player:** god mode, infinite SP and the new infinite boost, with separate switches for
+  players 1 and 2.
+- **Stick dead zones:** one for each stick (Controls).
 
 ### What's new in 0.1.1
 

@@ -65,6 +65,7 @@ namespace dwg3::ui
 
     inline Gdiplus::Color C(COLORREF c, float a = 1)
     {
+        c = theme::Look(c);
         return Gdiplus::Color(BYTE(std::clamp(a, 0.0f, 1.0f) * 255), GetRValue(c), GetGValue(c), GetBValue(c));
     }
 
@@ -760,6 +761,9 @@ namespace dwg3::ui
 
     inline void Clicked(HWND h) { SendMessageW(GetParent(h), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(h), BN_CLICKED), LPARAM(h)); }
 
+    // A list's choice changed (as a combo box tells its window).
+    inline void Chosen(HWND h) { SendMessageW(GetParent(h), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(h), CBN_SELCHANGE), LPARAM(h)); }
+
     inline void Change(HWND h, int by)
     {
         RowData& d = *Data(h);
@@ -770,6 +774,8 @@ namespace dwg3::ui
         else if (d.kind == Kind::Slider)
             d.value = std::clamp(d.value + by * std::max(1, (d.hi - d.lo) / 100), d.lo, d.hi);
         InvalidateRect(h, nullptr, FALSE);
+        if (d.kind == Kind::List)
+            Chosen(h);
     }
     inline void Press(HWND h)
     {
@@ -782,7 +788,10 @@ namespace dwg3::ui
             for (size_t i = 0; i < d.items.size(); i++)
                 items.push_back({ int(i) + 1, d.items[i], int(i) == d.value });
             if (int pick = PickFrom(GetParent(h), items, BelowValue(h), TPM_CENTERALIGN))
+            {
                 d.value = pick - 1;
+                Chosen(h);
+            }
             InvalidateRect(h, nullptr, FALSE);
         }
         else if (d.kind != Kind::Slider)

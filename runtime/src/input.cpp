@@ -3,9 +3,11 @@
 #include "input.h"
 #include "textentry.h"
 #include "log.h"
+#include "memory.h"
 #include "gpu/renderer.h"
 #include "profiler.h"
 #include "options.h"
+#include "stick.h"
 #include "camscan.h"
 #include "keybinds.h"
 #include "photo.h"
@@ -1313,6 +1315,94 @@ namespace dwg3
         return s_active;
     }
 
+#if GAME_DWG3
+    // Split screen (options::SplitScreen, off by default): a second controller is the
+    // game's controller 2, and the game does the rest. Its own table says who plays with
+    // what: one word per player, a bit per controller. On the title screen player 1 has all
+    // four (15); the first to press Start keeps that one, and the others are player 2's.
+    // In the mission menu Start on one of those brings player 2 in (sub_82411178).
+    // Until player 1 has been picked every controller is player 1, as without split screen,
+    // so either one can start the game.
+    static bool PlayerOnePicked()
+    {
+        const uint8_t* p = g_mem.base + 0x829D83F4u;
+        return p[0] == 0 && p[1] == 0 && p[2] == 0 && p[3] != 0 && p[3] != 15;
+    }
+
+    // Is controller `i` plugged in, and not the same one seen twice? Its buttons too.
+    static bool PadThere(uint32_t i, uint16_t& buttons)
+    {
+#if DWG3_HAVE_SDL
+        if (SdlReady())
+        {
+            std::lock_guard lock(s_sdlLock);
+            if (i >= 4 || !s_sdl[i].pad || s_sdl[i].mirror)
+                return false;
+            buttons = s_sdl[i].state.buttons;
+            return true;
+        }
+#endif
+#ifdef _WIN32
+        XINPUT_STATE s;
+        if (i >= 4 || !XInputRead(i, s))
+            return false;
+        buttons = s.Gamepad.wButtons;
+        return true;
+#else
+        (void)i; (void)buttons;
+        return false;
+#endif
+    }
+#endif
+
+    // The controllers of players 1 and 2; false: no player 2 (split screen off, or nothing to play it with).
+    static bool SplitPads(uint32_t& one, uint32_t& two)
+    {
+#if GAME_DWG3
+        static std::mutex s_lock;
+        static uint32_t s_one = 0;
+        static int s_logged = -1;
+        std::lock_guard lock(s_lock);
+        const bool on = options::SplitScreen();
+        // Player 1's stays the same one while both play; unplugged, player 2's isn't taken for it.
+        if (!on)
+            s_one = ActivePad();
+        else if (!PlayerOnePicked())
+        {
+            // The one whose button was pressed last: a stick that drifts on the other one
+            // mustn't take over between Start on the title screen and the game's noting it.
+            using clock = std::chrono::steady_clock;
+            static clock::time_point s_pressed;
+            const uint32_t active = ActivePad();
+            uint16_t buttons = 0;
+            if (PadThere(active, buttons) && buttons)
+                s_one = active, s_pressed = clock::now();
+            else if (clock::now() - s_pressed > std::chrono::seconds(1))
+                s_one = active;
+        }
+        one = s_one;
+        two = 4;
+        if (on)
+            for (uint32_t i = 0; i < 4 && two == 4; i++)
+                if (uint16_t buttons = 0; i != one && PadThere(i, buttons))
+                    two = i;
+        const int now = two < 4 ? int(one * 4 + two) : -1;
+        if (now != s_logged)
+        {
+            s_logged = now;
+            if (now >= 0)
+                Log("Split screen: controller %u is player 1, controller %u player 2", one + 1, two + 1);
+            else
+                Log("Split screen: %s", on ? "waiting for a second controller" : "off");
+        }
+        return two < 4;
+#else
+        one = ActivePad();
+        two = 4;
+        return false;
+#endif
+    }
+
     // One player (from the NeverDead / Splatterhouse recomps): every controller
     // plugged in drives player 1 (the one last used), and players 2-4 read as
     // unplugged. On the ROG Ally under Proton, SDL lists Steam's virtual pad as
@@ -1322,6 +1412,9 @@ namespace dwg3
     {
         if (user < 4 && AllPadsConnected())
             return true;
+        uint32_t one, two;
+        if (user == 1)
+            return SplitPads(one, two);
         return user == 0;   // controllers, keyboard and mouse are all player 1
     }
 
@@ -1329,9 +1422,12 @@ namespace dwg3
     {
         out = {};
         bool connected = user < 4 && AllPadsConnected();
-        if (user != 0)
+        uint32_t pad = 0, second = 4;
+        const bool split = user < 2 && SplitPads(pad, second);
+        if (user == 1 && split)
+            pad = second;
+        else if (user != 0)
             return connected;   // players 2-4: unplugged (one player)
-        uint32_t pad = ActivePad();
 #if DWG3_HAVE_SDL
         bool viaSdl = SdlReady();
         if (viaSdl)
@@ -1363,6 +1459,26 @@ namespace dwg3
         }
 #endif
         (void)connected;   // player 1 is always there (keyboard / mouse)
+        ApplyDeadzone(out.lx, out.ly, options::StickDeadzoneLeft());
+        ApplyDeadzone(out.rx, out.ry, options::StickDeadzoneRight());
+#if GAME_DWG3
+        if (user == 1)
+        {
+            // Player 2 has the controller alone: no keyboard, mouse, scripts or Back + Start.
+            // At rest while the F1 menu or a text box is open (either controller works those),
+            // while a button that closed it is still down, and before player 1 has been picked.
+            static uint16_t s_held = 0;
+            const bool rest = renderer::OverlayOpen() || photo::Active() || !PlayerOnePicked();
+            s_held = rest ? out.buttons : uint16_t(s_held & out.buttons);
+            out.buttons &= ~s_held;
+            if (rest)
+            {
+                out.leftTrigger = out.rightTrigger = 0;
+                out.lx = out.ly = out.rx = out.ry = 0;
+            }
+            return true;
+        }
+#endif
 
         // Back + Start: the F1 menu, so it works from the sofa. The game never sees
         // the pair, nor any button still held when the menu opens or closes (B
@@ -1508,9 +1624,11 @@ namespace dwg3
 
     bool HostPadSetVibration(uint32_t user, uint16_t left, uint16_t right)
     {
-        if (user != 0)
+        uint32_t one, two;
+        const bool split = SplitPads(one, two);
+        if (user != 0 && !(user == 1 && split))
             return false;   // one player
-        user = ActivePad();   // rumble the controller in use
+        user = user == 1 ? two : one;   // rumble the controller in use
 #if DWG3_HAVE_SDL
         if (SdlReady())
         {

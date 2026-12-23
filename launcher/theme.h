@@ -9,6 +9,8 @@
 // menu_ui.h. Nothing here comes from the game.
 #pragma once
 
+#include "../runtime/src/factions.h"
+
 #include <windows.h>
 #include <commctrl.h>
 #include <wincodec.h>
@@ -37,8 +39,12 @@ namespace dwg3::theme
     constexpr COLORREF kOnLava = RGB(255, 255, 255);   // text and ticks on the accent colour
     constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the red Play button
 
+    // The colour as the chosen faction has it (runtime/src/factions.h): for every colour that is drawn.
+    inline COLORREF Look(COLORREF c) { return factions::Map(uint32_t(c)); }
+
     inline HBRUSH Brush(COLORREF c)
     {
+        c = Look(c);
         static std::vector<std::pair<COLORREF, HBRUSH>> cache;
         for (auto& [colour, brush] : cache)
             if (colour == c)
@@ -113,7 +119,7 @@ namespace dwg3::theme
             RECT r = s.rect;
             FillRect(dc, &r, Brush(kPanel));
             // Border, and a lava line along the top that fades out to the right.
-            HPEN edge = CreatePen(PS_SOLID, 1, kEdge);
+            HPEN edge = CreatePen(PS_SOLID, 1, Look(kEdge));
             HGDIOBJ oldPen = SelectObject(dc, edge);
             HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
             Rectangle(dc, r.left, r.top, r.right, r.bottom);
@@ -124,14 +130,14 @@ namespace dwg3::theme
             for (int x = 0; x < width; x++)
             {
                 double t = double(x) / std::max(1, width - 1);
-                SetPixelV(dc, r.left + x, r.top, Mix(kLava, kEdge, t * 1.4));
-                SetPixelV(dc, r.left + x, r.top + 1, Mix(Mix(kLava, kPanel, 0.55), kPanel, t * 1.4));
+                SetPixelV(dc, r.left + x, r.top, Look(Mix(kLava, kEdge, t * 1.4)));
+                SetPixelV(dc, r.left + x, r.top + 1, Look(Mix(Mix(kLava, kPanel, 0.55), kPanel, t * 1.4)));
             }
             // Heading: small capitals in orange.
             std::wstring upper = s.title;
             for (auto& c : upper)
                 c = wchar_t(towupper(c));
-            SetTextColor(dc, kLava);
+            SetTextColor(dc, Look(kLava));
             RECT t{ r.left + S(10), r.top + S(5), r.right - S(8), r.top + S(22) };
             DrawTextW(dc, upper.c_str(), -1, &t, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
         }
@@ -186,7 +192,7 @@ namespace dwg3::theme
         BOOL dark = TRUE;
         set(hwnd, 20, &dark, sizeof(dark));   // DWMWA_USE_IMMERSIVE_DARK_MODE (Windows 10 20H1+)
         set(hwnd, 19, &dark, sizeof(dark));   // the same before 20H1
-        COLORREF caption = kBg, border = kLava, text = kText;
+        COLORREF caption = Look(kBg), border = Look(kLava), text = kText;
         set(hwnd, 35, &caption, sizeof(caption));   // Windows 11: caption colour
         set(hwnd, 34, &border, sizeof(border));     // border colour
         set(hwnd, 36, &text, sizeof(text));         // caption text
@@ -213,8 +219,8 @@ namespace dwg3::theme
         else if (!_wcsicmp(cls, WC_LISTVIEWW))
         {
             SetTheme(control, L"DarkMode_Explorer", nullptr);
-            ListView_SetBkColor(control, kPanel);
-            ListView_SetTextBkColor(control, kPanel);
+            ListView_SetBkColor(control, Look(kPanel));
+            ListView_SetTextBkColor(control, Look(kPanel));
             ListView_SetTextColor(control, kText);
             if (HWND header = ListView_GetHeader(control))
                 SetTheme(header, L"DarkMode_ItemsView", nullptr);
@@ -222,8 +228,8 @@ namespace dwg3::theme
         else if (!_wcsicmp(cls, PROGRESS_CLASSW))
         {
             SetTheme(control, L"", L"");   // the classic bar takes our colours
-            SendMessageW(control, PBM_SETBARCOLOR, 0, LPARAM(kLava));
-            SendMessageW(control, PBM_SETBKCOLOR, 0, LPARAM(kPanel));
+            SendMessageW(control, PBM_SETBARCOLOR, 0, LPARAM(Look(kLava)));
+            SendMessageW(control, PBM_SETBKCOLOR, 0, LPARAM(Look(kPanel)));
         }
         else if (!_wcsicmp(cls, L"Edit") || !_wcsicmp(cls, L"ScrollBar"))
             SetTheme(control, L"DarkMode_Explorer", nullptr);
@@ -241,8 +247,8 @@ namespace dwg3::theme
                         : GetPropW(control, L"frAccent") ? kLava
                         : GetPropW(control, L"frDim")    ? kDim
                                                          : kText;
-        SetTextColor(dc, text);
-        SetBkColor(dc, back);
+        SetTextColor(dc, Look(text));
+        SetBkColor(dc, Look(back));
         SetBkMode(dc, OPAQUE);
         out = LRESULT(Brush(back));
         return true;
@@ -294,7 +300,7 @@ namespace dwg3::theme
             const double fill = disabled ? 0.10 : down ? 0.75 : primary ? (hot || focus ? 0.9 : 0.6) : hot || focus ? 0.5 : 0.14;
             const int cut = std::max(4, int(r.bottom - r.top) / 4), x = r.right - 1, y = r.bottom - 1;
             const POINT p[5] = { { r.left, r.top }, { x - cut, r.top }, { x, r.top + cut }, { x, y }, { r.left, y } };
-            HPEN pen = CreatePen(PS_SOLID, 1, Mix(back, line, hot || focus ? 1.0 : 0.6));
+            HPEN pen = CreatePen(PS_SOLID, 1, Look(Mix(back, line, hot || focus ? 1.0 : 0.6)));
             HGDIOBJ oldPen = SelectObject(dc, pen), oldBrush = SelectObject(dc, Brush(Mix(back, line, fill)));
             Polygon(dc, p, 5);
             SelectObject(dc, oldPen);
@@ -328,7 +334,7 @@ namespace dwg3::theme
         RECT b{ r.left + 1, r.top + (h - box) / 2, r.left + 1 + box, r.top + (h - box) / 2 + box };
         if (radio)
         {
-            HPEN ring = CreatePen(PS_SOLID, 1, disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge);
+            HPEN ring = CreatePen(PS_SOLID, 1, Look(disabled ? kEdge : (hot || focus || checked) ? kLava : kEdge));
             HGDIOBJ oldPen = SelectObject(dc, ring), oldBrush = SelectObject(dc, Brush(RGB(18, 20, 21)));
             Ellipse(dc, b.left, b.top, b.right, b.bottom);
             if (checked)
@@ -401,7 +407,7 @@ namespace dwg3::theme
             int cx = (t.left + t.right) / 2, cy = (t.top + t.bottom) / 2;
             RECT k{ cx - size / 2, cy - size / 2, cx - size / 2 + size, cy - size / 2 + size };
             HBRUSH fill = Brush(disabled ? kEdge : hot ? kLavaHot : kLava);
-            HPEN pen = CreatePen(PS_SOLID, 1, disabled ? kEdge : RGB(255, 200, 212));
+            HPEN pen = CreatePen(PS_SOLID, 1, Look(disabled ? kEdge : RGB(255, 200, 212)));
             HGDIOBJ oldBrush = SelectObject(dc, fill), oldPen = SelectObject(dc, pen);
             Ellipse(dc, k.left, k.top, k.right, k.bottom);
             SelectObject(dc, oldBrush);
