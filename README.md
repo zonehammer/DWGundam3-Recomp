@@ -74,6 +74,11 @@ right speed. Nobody has played it from start to finish yet, so please
 Split screen works, but has only had a short test. Not tested yet: big battles at 30 / 40 FPS, and handheld PCs. There is no online play,
 and no frame rate above 60.
 
+### What's new in 0.2.1
+
+- **Fixed the build failing on PCs with the official LLVM Clang and Visual Studio** ("Unknown platform" in
+  setup.log): it now uses llvm-mingw there, and downloads it if needed. The game itself is the same as 0.2.0.
+
 ### What's new in 0.2.0
 
 - **Split screen:** two players with two controllers. Turn on **Split screen** (Controls); player 2 presses
