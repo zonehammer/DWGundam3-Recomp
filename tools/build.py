@@ -71,18 +71,6 @@ def is_msvc_clang(cxx):
     return "msvc" in r.stdout
 
 
-def can_link(cxx):
-    """Can this compiler make a program? (The official LLVM can't without Visual Studio's C++ tools.)"""
-    import tempfile
-    with tempfile.TemporaryDirectory() as d:
-        src = os.path.join(d, "test.cpp")
-        with open(src, "w") as f:
-            f.write("#include <windows.h>\n#include <string>\n"
-                    "int main() { return int(std::string(\"ok\").size() + GetTickCount() * 0); }\n")
-        r = subprocess.run([cxx, "-fuse-ld=lld", src, "-o", os.path.join(d, "test.exe")], capture_output=True)
-        return r.returncode == 0
-
-
 def download_llvm_mingw(dest):
     """The latest llvm-mingw, unpacked into dest. Returns its bin folder."""
     import json
@@ -115,19 +103,22 @@ def download_llvm_mingw(dest):
     return find_llvm_mingw()
 
 
-def replace_unusable_clang(force):
-    """Put llvm-mingw first on PATH when the Clang there can't link (LLVM without Visual Studio)."""
-    if not is_msvc_clang("clang++") or (not force and can_link("clang++")):
+def replace_msvc_clang():
+    """Put llvm-mingw first on PATH when the Clang there is the official LLVM.
+
+    That one borrows Visual Studio's libraries: without them it can't link, and with them
+    Xenia's code doesn't build under clang++ (renderdoc_app.h: "Unknown platform")."""
+    if not is_msvc_clang("clang++"):
         return
-    print(f"   {shutil.which('clang++')} needs Visual Studio's C++ tools, which aren't usable here: "
-          "using llvm-mingw instead")
+    print(f"   {shutil.which('clang++')} is the official LLVM, which can't build this: using llvm-mingw instead", flush=True)
     found = find_llvm_mingw()
     tools = os.path.join(os.path.dirname(REPO), "tools")    # Setup's downloads
-    if not found and os.path.isdir(tools):
+    if not found:
+        os.makedirs(tools, exist_ok=True)
         found = download_llvm_mingw(os.path.join(tools, "Clang"))
     if not found:
         sys.exit("\nUnzip llvm-mingw (https://github.com/mstorsjo/llvm-mingw/releases, *-ucrt-x86_64.zip) to C:\\\n"
-                 "and run this again, or install Visual Studio's 'Desktop development with C++'.")
+                 "and run this again.")
     print(f"   llvm-mingw: {found}")
     os.environ["PATH"] = found + os.pathsep + os.environ["PATH"]
     # CMake remembers the compiler of an earlier (failed) try: start over if it was another one.
@@ -185,7 +176,7 @@ def main():
         need("clang++", "Install a Clang toolchain. On Windows without Visual Studio: unzip llvm-mingw\n"
                         "(https://github.com/mstorsjo/llvm-mingw/releases, *-ucrt-x86_64.zip) to C:\\ (e.g. C:\\llvm-mingw)\n"
                         "and build.py will find it, or add its bin folder (the one containing clang++.exe) to PATH.")
-        replace_unusable_clang(force=args.toolchain == "mingw")
+        replace_msvc_clang()
     subprocess.run([cxx, "--version"])
 
     step("Submodules (XenonRecomp, Xenia's GPU code and its libraries)")

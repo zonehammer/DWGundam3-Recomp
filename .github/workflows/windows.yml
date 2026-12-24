@@ -26,6 +26,23 @@ jobs:
       - name: Fetch submodules
         run: python tools/fetch_deps.py
 
+      # The official LLVM with Visual Studio links fine but can't build Xenia's code:
+      # build.py must notice it and use llvm-mingw instead (downloading it).
+      - name: build.py replaces the official LLVM
+        if: matrix.toolchain == 'llvm-mingw'
+        shell: python
+        run: |
+          import os, shutil, subprocess, sys
+          sys.path.insert(0, "tools")
+          import build
+          os.environ["PATH"] = r"C:\Program Files\LLVM\bin" + os.pathsep + os.environ["PATH"]
+          assert build.is_msvc_clang("clang++"), "the runner's LLVM isn't the official one any more"
+          build.replace_msvc_clang()
+          used = shutil.which("clang++")
+          machine = subprocess.run([used, "-dumpmachine"], capture_output=True, text=True).stdout.strip()
+          print(used, machine)
+          assert machine.endswith("windows-gnu"), machine
+
       - name: Install Ninja
         run: choco install ninja -y --no-progress
 
